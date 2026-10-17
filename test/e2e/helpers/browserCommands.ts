@@ -37,6 +37,8 @@ function getRoleLocator(page: Page, target: Extract<AppLocatorTarget, { kind: 'r
 }
 
 async function getDragCoordinates(source: Locator, destination: Locator, dropPosition: 'center' | 'bottom') {
+  await source.scrollIntoViewIfNeeded();
+  await destination.scrollIntoViewIfNeeded();
   const sourceBox = await source.boundingBox();
   const destinationBox = await destination.boundingBox();
   if (!sourceBox || !destinationBox) {
@@ -106,6 +108,9 @@ export const browserCommands = {
   },
   appText: async ({ sessionId }: BrowserCommandContext, target: AppLocatorTarget) => {
     return (await getAppLocator(getAppPage(sessionId), target).textContent()) ?? '';
+  },
+  appListItemTexts: async ({ sessionId }: BrowserCommandContext, target: AppLocatorTarget) => {
+    return getAppLocator(getAppPage(sessionId), target).getByRole('listitem').allTextContents();
   },
   appVisible: async ({ sessionId }: BrowserCommandContext, target: AppLocatorTarget) => {
     return getAppLocator(getAppPage(sessionId), target).isVisible();

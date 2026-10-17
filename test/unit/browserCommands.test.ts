@@ -10,6 +10,7 @@ describe('browser command helpers', () => {
   beforeEach(async () => {
     locator = {
       textContent: vi.fn(() => 'text'),
+      scrollIntoViewIfNeeded: vi.fn(),
       boundingBox: vi.fn(() => ({ x: 10, y: 20, width: 40, height: 60 })),
     };
     page = {
@@ -27,16 +28,31 @@ describe('browser command helpers', () => {
   });
 
   it.each([
-    { kind: 'role', role: 'button', name: 'Save' },
-    { kind: 'role', role: 'button' },
-    { kind: 'label', text: 'Input' },
-    { kind: 'text', text: 'Text' },
-    { kind: 'testid', text: 'item' },
-  ] as const)('resolves $kind locators', async (target) => {
+    { target: { kind: 'role', role: 'button', name: 'Save' }, resolver: 'getByRole', args: ['button', { name: 'Save' }] },
+    { target: { kind: 'role', role: 'button' }, resolver: 'getByRole', args: ['button', undefined] },
+    { target: { kind: 'label', text: 'Input' }, resolver: 'getByLabel', args: ['Input'] },
+    { target: { kind: 'text', text: 'Text' }, resolver: 'getByText', args: ['Text'] },
+    { target: { kind: 'testid', text: 'item' }, resolver: 'getByTestId', args: ['item'] },
+  ] as const)('resolves $target.kind locators', async ({ target, resolver, args }) => {
     expect(await browserCommands.appText(commandContext, target)).toBe('text');
-    if (target.kind === 'role') {
-      expect(page.getByRole).toHaveBeenCalledWith('button', 'name' in target ? { name: 'Save' } : undefined);
+    expect(page[resolver]).toHaveBeenCalledWith(...args);
+    expect(locator.textContent).toHaveBeenCalledOnce();
+    for (const method of ['getByRole', 'getByLabel', 'getByText', 'getByTestId']) {
+      expect(page[method]).toHaveBeenCalledTimes(method === resolver ? 1 : 0);
     }
+  });
+
+  it.each([
+    { texts: ['Task C', 'Task A', 'Task B'] },
+    { texts: [] },
+  ])('reads list item text in locator order: $texts', async ({ texts }) => {
+    const items = { allTextContents: vi.fn(() => texts) };
+    locator.getByRole = vi.fn(() => items);
+
+    expect(await browserCommands.appListItemTexts(commandContext, { kind: 'role', role: 'list', name: 'Tasks' })).toEqual(texts);
+    expect(page.getByRole).toHaveBeenCalledExactlyOnceWith('list', { name: 'Tasks' });
+    expect(locator.getByRole).toHaveBeenCalledExactlyOnceWith('listitem');
+    expect(items.allTextContents).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -48,6 +64,8 @@ describe('browser command helpers', () => {
     expect(page.mouse.move).toHaveBeenNthCalledWith(2, 30, y);
     expect(page.mouse.down).toHaveBeenCalledOnce();
     expect(page.mouse.up).toHaveBeenCalledOnce();
+    expect(locator.scrollIntoViewIfNeeded).toHaveBeenCalledTimes(2);
+    expect(locator.scrollIntoViewIfNeeded).toHaveBeenCalledBefore(locator.boundingBox);
   });
 
   it.each([1, 2])('rejects a missing bounding box at position %s', async (missing) => {

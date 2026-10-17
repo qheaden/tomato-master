@@ -73,7 +73,7 @@ describe('TaskManager - storage persistence', () => {
       expect(state.nextId).toBe(3);
     });
 
-    it('should save reordered task order to storage', () => {
+    it('should save task order after moving a task before another', () => {
       const storage = makeStorage();
       const manager = new TaskManager({ onTasksChanged, storage });
       const t1 = manager.addTask('Task A');
@@ -81,10 +81,22 @@ describe('TaskManager - storage persistence', () => {
       const t3 = manager.addTask('Task C');
 
       manager.moveTaskBefore(t3.id, t1.id);
-      manager.moveTaskToEnd(t3.id);
 
       const state = JSON.parse(storage.getItem(STORAGE_KEY)!);
-      expect(state.tasks.map((task: { id: string }) => task.id)).toEqual([t1.id, t2.id, t3.id]);
+      expect(state.tasks.map((task: { id: string }) => task.id)).toEqual([t3.id, t1.id, t2.id]);
+    });
+
+    it('should save task order after moving a task to the end', () => {
+      const storage = makeStorage();
+      const manager = new TaskManager({ onTasksChanged, storage });
+      const t1 = manager.addTask('Task A');
+      const t2 = manager.addTask('Task B');
+      const t3 = manager.addTask('Task C');
+
+      manager.moveTaskToEnd(t1.id);
+
+      const state = JSON.parse(storage.getItem(STORAGE_KEY)!);
+      expect(state.tasks.map((task: { id: string }) => task.id)).toEqual([t2.id, t3.id, t1.id]);
     });
   });
 

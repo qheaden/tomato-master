@@ -35,6 +35,10 @@ export class AppLocator {
     return commands.appText(this.target);
   }
 
+  listItemTexts(): Promise<string[]> {
+    return commands.appListItemTexts(this.target);
+  }
+
   visible(): Promise<boolean> {
     return commands.appVisible(this.target);
   }

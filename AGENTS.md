@@ -17,6 +17,10 @@
 - Run `npx run serve` to run an HTTP server serving the application on `http://localhost:3000`
 - The serve command is a blocking command, so when testing, you will need to run it in the background and kill it once you are done with it.
 
+## Test Quality
+
+- Do not write tautological tests: assertions must verify the behavior under test, not merely repeat values guaranteed by fixtures or mocks. Ensure tests fail when the claimed behavior is broken or omitted, assert nonempty collections before checking every item, and verify ordering from actual output rather than arranging results in the expected order.
+
 ## Unit Testing
 
 - All TypeScript code must be unit tested

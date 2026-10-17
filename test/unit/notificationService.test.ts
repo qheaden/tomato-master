@@ -39,7 +39,7 @@ function makeAudioParam(): MockAudioParam {
 
 function makeOscillator(): MockOscillator {
   return {
-    type: 'sine',
+    type: 'square',
     frequency: makeAudioParam(),
     connect: vi.fn(),
     start: vi.fn(),
@@ -281,6 +281,7 @@ describe('NotificationService', () => {
 
       service.playAlarm();
 
+      expect(oscillators).toHaveLength(12);
       oscillators.forEach((osc) => {
         expect(osc.type).toBe('sine');
       });
@@ -302,6 +303,7 @@ describe('NotificationService', () => {
 
       service.playAlarm();
 
+      expect(gainNodes).toHaveLength(12);
       gainNodes.forEach((g) => {
         expect(g.gain.setValueAtTime).toHaveBeenCalledTimes(1);
         expect(g.gain.linearRampToValueAtTime).toHaveBeenCalledTimes(1);

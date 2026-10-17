@@ -12,8 +12,9 @@ async function addItems(app: AppHarness, inputLabel: string, buttonName: string,
   }
 }
 
-async function expectListOrder(app: AppHarness, prefix: 'tasks' | 'side-quests', ids: string[], expectedTexts: string[]): Promise<void> {
-  const texts = await Promise.all(ids.map((id) => app.getByTestId(`${prefix}-item-${id}`).text()));
+async function expectListOrder(app: AppHarness, listName: 'Tasks' | 'Side Quests', expectedTexts: string[]): Promise<void> {
+  const texts = await app.getByRole('list', { name: listName }).listItemTexts();
+  expect(texts).toHaveLength(expectedTexts.length);
   expectedTexts.forEach((text, index) => expect(texts[index]).toContain(text));
 }
 
@@ -68,18 +69,18 @@ describe('Tomato Master tasks', () => {
       byTestId('tasks-reorder-3'),
       byTestId('tasks-item-1'),
     );
-    await expectListOrder(app, 'tasks', ['3', '1', '2'], ['Task C', 'Task A', 'Task B']);
+    await expectListOrder(app, 'Tasks', ['Task C', 'Task A', 'Task B']);
 
     await app.dragPointer(
-      byTestId('tasks-reorder-3'),
+      byTestId('tasks-reorder-1'),
       byRole('list', 'Tasks'),
       { dropPosition: 'bottom' },
     );
-    await expectListOrder(app, 'tasks', ['1', '2', '3'], ['Task A', 'Task B', 'Task C']);
+    await expectListOrder(app, 'Tasks', ['Task C', 'Task B', 'Task A']);
 
     await app.reload();
     expect(await tasksList.text()).toContain('Task A');
-    await expectListOrder(app, 'tasks', ['1', '2', '3'], ['Task A', 'Task B', 'Task C']);
+    await expectListOrder(app, 'Tasks', ['Task C', 'Task B', 'Task A']);
   });
 
   test('reorders side quests with touch-style pointer input and persists the order', async () => {
@@ -91,18 +92,18 @@ describe('Tomato Master tasks', () => {
       byTestId('side-quests-item-1'),
       { pointerType: 'touch' },
     );
-    await expectListOrder(app, 'side-quests', ['3', '1', '2'], ['Quest C', 'Quest A', 'Quest B']);
+    await expectListOrder(app, 'Side Quests', ['Quest C', 'Quest A', 'Quest B']);
 
     await app.dragPointer(
-      byTestId('side-quests-reorder-3'),
+      byTestId('side-quests-reorder-1'),
       byRole('list', 'Side Quests'),
       { pointerType: 'touch', dropPosition: 'bottom' },
     );
-    await expectListOrder(app, 'side-quests', ['1', '2', '3'], ['Quest A', 'Quest B', 'Quest C']);
+    await expectListOrder(app, 'Side Quests', ['Quest C', 'Quest B', 'Quest A']);
 
     await app.reload();
     expect(await sideQuestList.text()).toContain('Quest A');
-    await expectListOrder(app, 'side-quests', ['1', '2', '3'], ['Quest A', 'Quest B', 'Quest C']);
+    await expectListOrder(app, 'Side Quests', ['Quest C', 'Quest B', 'Quest A']);
   });
 
   test('adds side quests and shows the break plan banner', async () => {
