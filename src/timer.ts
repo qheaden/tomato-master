@@ -45,7 +45,9 @@ export class PomodoroTimer {
   }
 
   start(type: TimerType): void {
-    if (this.state === 'running') {return;}
+    if (this.state === 'running') {
+      return;
+    }
 
     if (this.state === 'idle' || this.currentType !== type) {
       this.remaining = TIMER_DURATIONS[type];
@@ -67,19 +69,25 @@ export class PomodoroTimer {
   }
 
   pause(): void {
-    if (this.state !== 'running') {return;}
+    if (this.state !== 'running') {
+      return;
+    }
     this.clearTimer();
     this.state = 'paused';
     this.config.onStateChange(this.state, this.currentType);
   }
 
   resume(): void {
-    if (this.state !== 'paused') {return;}
+    if (this.state !== 'paused') {
+      return;
+    }
     this.start(this.currentType!);
   }
 
   cancel(): void {
-    if (this.state === 'idle') {return;}
+    if (this.state === 'idle') {
+      return;
+    }
     const cancelledType = this.currentType;
     this.clearTimer();
     this.state = 'idle';

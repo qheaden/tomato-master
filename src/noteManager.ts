@@ -28,9 +28,13 @@ export class NoteManager {
   }
 
   private loadFromStorage(): void {
-    if (!this.storage) {return;}
+    if (!this.storage) {
+      return;
+    }
     const raw = this.storage.getItem(STORAGE_KEY);
-    if (!raw) {return;}
+    if (!raw) {
+      return;
+    }
     try {
       const note: Note = JSON.parse(raw);
       if (note && note.text) {
@@ -42,7 +46,9 @@ export class NoteManager {
   }
 
   private saveToStorage(): void {
-    if (!this.storage) {return;}
+    if (!this.storage) {
+      return;
+    }
     if (this.currentNote) {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.currentNote));
     } else {

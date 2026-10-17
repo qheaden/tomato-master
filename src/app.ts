@@ -160,12 +160,16 @@ class TomatoMasterApp {
 
     this.addTaskBtn.addEventListener('click', () => this.addTask());
     this.taskInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {this.addTask();}
+      if (e.key === 'Enter') {
+        this.addTask();
+      }
     });
 
     this.addSideQuestBtn.addEventListener('click', () => this.addSideQuest());
     this.sideQuestInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {this.addSideQuest();}
+      if (e.key === 'Enter') {
+        this.addSideQuest();
+      }
     });
 
     this.noteSaveBtn.addEventListener('click', () => this.saveNote());
@@ -266,7 +270,9 @@ class TomatoMasterApp {
 
   private handlePlaylistUrlSubmit(url?: string): void {
     const inputUrl = url || this.youtubeUrlInput.value.trim();
-    if (!inputUrl) {return;}
+    if (!inputUrl) {
+      return;
+    }
 
     if (!url) {
       // User-initiated load: clear saved position so we start fresh
@@ -414,12 +420,16 @@ class TomatoMasterApp {
   }
 
   private startTrackingPlayback(): void {
-    if (this.playbackTrackingInterval !== null) {return;}
+    if (this.playbackTrackingInterval !== null) {
+      return;
+    }
     this.playbackTrackingInterval = setInterval(() => this.savePlaybackState(), 5000);
   }
 
   private stopTrackingPlayback(): void {
-    if (this.playbackTrackingInterval === null) {return;}
+    if (this.playbackTrackingInterval === null) {
+      return;
+    }
     clearInterval(this.playbackTrackingInterval);
     this.playbackTrackingInterval = null;
     this.savePlaybackState();
@@ -492,7 +502,9 @@ class TomatoMasterApp {
 
   private addTask(): void {
     const text = this.taskInput.value.trim();
-    if (!text) {return;}
+    if (!text) {
+      return;
+    }
     try {
       this.taskManager.addTask(text);
       this.taskInput.value = '';
@@ -504,7 +516,9 @@ class TomatoMasterApp {
 
   private addSideQuest(): void {
     const text = this.sideQuestInput.value.trim();
-    if (!text) {return;}
+    if (!text) {
+      return;
+    }
     try {
       this.sideQuestManager.addTask(text);
       this.sideQuestInput.value = '';
@@ -554,13 +568,17 @@ class TomatoMasterApp {
 
     if (state === 'running') {
       const icon = this.pauseResumeBtn.querySelector('.material-icons');
-      if (icon) {icon.textContent = 'pause';}
+      if (icon) {
+        icon.textContent = 'pause';
+      }
       this.pauseResumeBtn.setAttribute('aria-label', 'Pause timer');
       document.getElementById('timer-card')?.classList.add('timer-running');
       document.getElementById('timer-card')?.classList.remove('timer-paused');
     } else if (state === 'paused') {
       const icon = this.pauseResumeBtn.querySelector('.material-icons');
-      if (icon) {icon.textContent = 'play_arrow';}
+      if (icon) {
+        icon.textContent = 'play_arrow';
+      }
       this.pauseResumeBtn.setAttribute('aria-label', 'Resume timer');
       document.getElementById('timer-card')?.classList.remove('timer-running');
       document.getElementById('timer-card')?.classList.add('timer-paused');
@@ -604,7 +622,9 @@ class TomatoMasterApp {
       };
       map[activeType].classList.add('active');
       Object.entries(map).forEach(([t, btn]) => {
-        if (t !== activeType) {btn.classList.remove('active');}
+        if (t !== activeType) {
+          btn.classList.remove('active');
+        }
       });
     } else {
       [this.startWorkBtn, this.startShortBreakBtn, this.startLongBreakBtn].forEach(b =>
@@ -625,7 +645,9 @@ class TomatoMasterApp {
 
   private updateRingProgress(remaining: number): void {
     const type = this.timer.getCurrentType();
-    if (!type || !this.timerRing) {return;}
+    if (!type || !this.timerRing) {
+      return;
+    }
     const total = 25 * 60; // use work duration as reference for visual consistency
     const elapsed = total - remaining;
     const progress = Math.min(elapsed / total, 1);

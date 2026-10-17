@@ -27,10 +27,14 @@ export class YouTubePlaybackState {
   load(): PlaybackState | null {
     const index = this.storage.getItem(YouTubePlaybackState.INDEX_KEY);
     const position = this.storage.getItem(YouTubePlaybackState.POSITION_KEY);
-    if (index === null || position === null) {return null;}
+    if (index === null || position === null) {
+      return null;
+    }
     const parsedIndex = parseInt(index, 10);
     const parsedPosition = parseFloat(position);
-    if (isNaN(parsedIndex) || isNaN(parsedPosition)) {return null;}
+    if (isNaN(parsedIndex) || isNaN(parsedPosition)) {
+      return null;
+    }
     return { index: parsedIndex, position: parsedPosition };
   }
 

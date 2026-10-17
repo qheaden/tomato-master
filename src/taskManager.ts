@@ -40,9 +40,13 @@ export class TaskManager {
   }
 
   private loadFromStorage(): void {
-    if (!this.storage) {return;}
+    if (!this.storage) {
+      return;
+    }
     const raw = this.storage.getItem(this.storageKey);
-    if (!raw) {return;}
+    if (!raw) {
+      return;
+    }
     try {
       const state: PersistedTaskState = JSON.parse(raw);
       this.tasks = state.tasks ?? [];
@@ -54,7 +58,9 @@ export class TaskManager {
   }
 
   private saveToStorage(): void {
-    if (!this.storage) {return;}
+    if (!this.storage) {
+      return;
+    }
     const state: PersistedTaskState = {
       tasks: this.tasks,
       activeTaskId: this.activeTaskId,
@@ -85,7 +91,9 @@ export class TaskManager {
 
   completeTask(id: string): void {
     const task = this.tasks.find(t => t.id === id);
-    if (!task) {throw new Error(`Task ${id} not found`);}
+    if (!task) {
+      throw new Error(`Task ${id} not found`);
+    }
     task.completed = true;
     if (this.activeTaskId === id) {
       // Set next incomplete task as active
@@ -97,7 +105,9 @@ export class TaskManager {
 
   deleteTask(id: string): void {
     const idx = this.tasks.findIndex(t => t.id === id);
-    if (idx === -1) {throw new Error(`Task ${id} not found`);}
+    if (idx === -1) {
+      throw new Error(`Task ${id} not found`);
+    }
     this.tasks.splice(idx, 1);
     if (this.activeTaskId === id) {
       const next = this.tasks.find(t => !t.completed);
@@ -108,14 +118,20 @@ export class TaskManager {
 
   setActiveTask(id: string): void {
     const task = this.tasks.find(t => t.id === id);
-    if (!task) {throw new Error(`Task ${id} not found`);}
-    if (task.completed) {throw new Error('Cannot set a completed task as active');}
+    if (!task) {
+      throw new Error(`Task ${id} not found`);
+    }
+    if (task.completed) {
+      throw new Error('Cannot set a completed task as active');
+    }
     this.activeTaskId = id;
     this.notify();
   }
 
   getActiveTask(): Task | null {
-    if (this.activeTaskId === null) {return null;}
+    if (this.activeTaskId === null) {
+      return null;
+    }
     return this.tasks.find(t => t.id === this.activeTaskId) ?? null;
   }
 
@@ -129,10 +145,14 @@ export class TaskManager {
 
   moveTaskBefore(taskId: string, beforeTaskId: string): void {
     const taskIndex = this.tasks.findIndex(t => t.id === taskId);
-    if (taskIndex === -1) {throw new Error(`Task ${taskId} not found`);}
+    if (taskIndex === -1) {
+      throw new Error(`Task ${taskId} not found`);
+    }
 
     const beforeIndex = this.tasks.findIndex(t => t.id === beforeTaskId);
-    if (beforeIndex === -1) {throw new Error(`Task ${beforeTaskId} not found`);}
+    if (beforeIndex === -1) {
+      throw new Error(`Task ${beforeTaskId} not found`);
+    }
 
     if (taskId === beforeTaskId) {
       return;
@@ -146,7 +166,9 @@ export class TaskManager {
 
   moveTaskToEnd(taskId: string): void {
     const taskIndex = this.tasks.findIndex(t => t.id === taskId);
-    if (taskIndex === -1) {throw new Error(`Task ${taskId} not found`);}
+    if (taskIndex === -1) {
+      throw new Error(`Task ${taskId} not found`);
+    }
 
     if (taskIndex === this.tasks.length - 1) {
       return;
