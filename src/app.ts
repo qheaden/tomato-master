@@ -15,7 +15,7 @@ declare global {
 
 type TaskListType = 'tasks' | 'side-quests';
 
-class TomatoMasterApp {
+export class TomatoMasterApp {
   private timer: PomodoroTimer;
   private taskManager: TaskManager;
   private sideQuestManager: TaskManager;
@@ -342,12 +342,7 @@ class TomatoMasterApp {
       ENDED: 0,
     };
 
-    // Restore seek position after navigating to the saved playlist index IF the player is playing or about to play
-    if (this.pendingRestorePosition !== null && state === PLAYER_STATE.PLAYING) {
-      event.target.seekTo(this.pendingRestorePosition, true);
-      this.pendingRestorePosition = null; // Clear after seeking
-      // Do not pauseVideo here, let it continue playing if timer is active
-    }
+    this.restoreYouTubePosition(event, PLAYER_STATE.PLAYING);
 
     if (state === PLAYER_STATE.PLAYING) {
       this.startTrackingPlayback();
@@ -361,6 +356,15 @@ class TomatoMasterApp {
       if (this.player && typeof this.player.pauseVideo === 'function') {
         this.player.pauseVideo();
       }
+    }
+  }
+
+  private restoreYouTubePosition(event: any, playingState: number): void {
+    // Seek only after navigating to the saved playlist index and starting playback.
+    if (this.pendingRestorePosition !== null && event.data === playingState) {
+      event.target.seekTo(this.pendingRestorePosition, true);
+      this.pendingRestorePosition = null;
+      // Let playback continue if the timer is active.
     }
   }
 
@@ -566,26 +570,7 @@ class TomatoMasterApp {
     this.pauseResumeBtn.style.display = isActive ? 'inline-flex' : 'none';
     this.cancelBtn.style.display = isActive ? 'inline-flex' : 'none';
 
-    if (state === 'running') {
-      const icon = this.pauseResumeBtn.querySelector('.material-icons');
-      if (icon) {
-        icon.textContent = 'pause';
-      }
-      this.pauseResumeBtn.setAttribute('aria-label', 'Pause timer');
-      document.getElementById('timer-card')?.classList.add('timer-running');
-      document.getElementById('timer-card')?.classList.remove('timer-paused');
-    } else if (state === 'paused') {
-      const icon = this.pauseResumeBtn.querySelector('.material-icons');
-      if (icon) {
-        icon.textContent = 'play_arrow';
-      }
-      this.pauseResumeBtn.setAttribute('aria-label', 'Resume timer');
-      document.getElementById('timer-card')?.classList.remove('timer-running');
-      document.getElementById('timer-card')?.classList.add('timer-paused');
-    } else {
-      document.getElementById('timer-card')?.classList.remove('timer-running', 'timer-paused');
-      this.resetTimerDisplay();
-    }
+    this.updateTimerPlaybackControls(state);
 
     if (type) {
       const labels: Record<TimerType, string> = {
@@ -604,6 +589,28 @@ class TomatoMasterApp {
 
     const workRunning = state === 'running' && type === 'work';
     this.sideQuestCard.classList.toggle('sq-disabled', workRunning);
+  }
+
+  private updateTimerPlaybackControls(state: TimerState): void {
+    const timerCard = document.getElementById('timer-card');
+    timerCard?.classList.toggle('timer-running', state === 'running');
+    timerCard?.classList.toggle('timer-paused', state === 'paused');
+
+    if (state === 'running') {
+      const icon = this.pauseResumeBtn.querySelector('.material-icons');
+      if (icon) {
+        icon.textContent = 'pause';
+      }
+      this.pauseResumeBtn.setAttribute('aria-label', 'Pause timer');
+    } else if (state === 'paused') {
+      const icon = this.pauseResumeBtn.querySelector('.material-icons');
+      if (icon) {
+        icon.textContent = 'play_arrow';
+      }
+      this.pauseResumeBtn.setAttribute('aria-label', 'Resume timer');
+    } else {
+      this.resetTimerDisplay();
+    }
   }
 
   private updateTimerButtons(activeType: TimerType | null): void {
@@ -777,9 +784,7 @@ class TomatoMasterApp {
     const draggedTaskId = this.draggedTaskId;
     const draggedTaskListType = this.draggedTaskListType;
     const taskRow = this.getTaskRowFromPoint(event.clientX, event.clientY);
-    const targetTaskId = taskRow && taskRow.dataset.listType === draggedTaskListType && taskRow.dataset.id !== draggedTaskId
-      ? taskRow.dataset.id ?? null
-      : this.currentDropTargetId;
+    const targetTaskId = this.getDropTargetTaskId(taskRow, draggedTaskListType, draggedTaskId);
     const bottomListType = this.getBottomDropListType(event.clientX, event.clientY);
     const dropToBottom = bottomListType === draggedTaskListType || this.dragOverBottomListType === draggedTaskListType;
 
@@ -790,6 +795,12 @@ class TomatoMasterApp {
     }
 
     this.clearDragState();
+  }
+
+  private getDropTargetTaskId(taskRow: HTMLElement | null, listType: TaskListType, draggedTaskId: string): string | null {
+    return taskRow && taskRow.dataset.listType === listType && taskRow.dataset.id !== draggedTaskId
+      ? taskRow.dataset.id ?? null
+      : this.currentDropTargetId;
   }
 
   private getManagerForListType(listType: TaskListType): TaskManager {

@@ -18,7 +18,9 @@ describe('Tomato Master timer and notes', () => {
     await workButton.click();
 
     expect(await app.getByTestId('timer-label').text()).toBe('Work Session');
+    expect(await app.getByTestId('app-body').attribute('data-timer-type')).toBe('work');
     expect(await app.getByRole('button', { name: 'Pause timer' }).visible()).toBe(true);
+    expect(await app.getByRole('button', { name: 'Pause timer' }).text()).toContain('pause');
     expect(await app.getByRole('button', { name: 'Cancel timer' }).visible()).toBe(true);
     expect(await workButton.disabled()).toBe(true);
     expect(await app.getByRole('button', { name: 'Start short break' }).disabled()).toBe(true);
@@ -27,12 +29,16 @@ describe('Tomato Master timer and notes', () => {
     const pauseButton = app.getByRole('button', { name: 'Pause timer' });
     await pauseButton.click();
     expect(await app.getByRole('button', { name: 'Resume timer' }).visible()).toBe(true);
+    expect(await app.getByRole('button', { name: 'Resume timer' }).text()).toContain('play_arrow');
 
     await app.getByRole('button', { name: 'Resume timer' }).click();
     expect(await app.getByRole('button', { name: 'Pause timer' }).visible()).toBe(true);
+    expect(await app.getByRole('button', { name: 'Pause timer' }).text()).toContain('pause');
 
     await app.getByRole('button', { name: 'Cancel timer' }).click();
     expect(await app.getByText('Ready').visible()).toBe(true);
+    expect(await app.getByTestId('app-body').attribute('data-timer-type')).toBeNull();
+    expect(await app.getByRole('button', { name: 'Cancel timer' }).visible()).toBe(false);
     expect(await app.getByText('Session Cancelled').visible()).toBe(true);
     expect((await app.getByTestId('note-modal').className()) ?? '').toContain('visible');
 
@@ -52,6 +58,7 @@ describe('Tomato Master timer and notes', () => {
 
     expect(await app.getByText('05:00').visible()).toBe(true);
     expect(await app.getByTestId('timer-label').text()).toBe('Short Break');
+    expect(await app.getByTestId('app-body').attribute('data-timer-type')).toBe('short-break');
 
     await app.getByRole('button', { name: 'Cancel timer' }).click();
     expect(await app.getByText('Ready').visible()).toBe(true);
