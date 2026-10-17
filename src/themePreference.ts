@@ -16,7 +16,7 @@ export function saveThemePreference(storage: Storage, preference: ThemePreferenc
 }
 
 export function getEffectiveTheme(preference: ThemePreference, prefersDark: boolean): 'light' | 'dark' {
-  if (preference === 'system') return prefersDark ? 'dark' : 'light';
+  if (preference === 'system') {return prefersDark ? 'dark' : 'light';}
   return preference;
 }
 

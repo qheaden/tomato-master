@@ -22,12 +22,12 @@ export class NotificationService {
   }
 
   async requestPermission(): Promise<void> {
-    if (!this.NotificationCtor) return;
+    if (!this.NotificationCtor) {return;}
     this.permission = await this.NotificationCtor.requestPermission();
   }
 
   notify(title: string, body?: string): void {
-    if (!this.NotificationCtor || this.permission !== 'granted') return;
+    if (!this.NotificationCtor || this.permission !== 'granted') {return;}
     new this.NotificationCtor(title, { body });
   }
 
