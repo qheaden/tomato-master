@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TomatoMasterApp } from '../../src/app';
+import { PomodoroTimer } from '../../src/timer';
 
 let App: typeof TomatoMasterApp;
 let app: any;
@@ -134,6 +135,8 @@ describe('timer state changes', () => {
 
   beforeEach(() => {
     icon = { textContent: '' };
+    app.defaultTitle = 'Tomato Master';
+    app.timer = { getState: vi.fn(() => 'idle'), getRemaining: vi.fn(() => 1500) };
     timerCard = { classList: { toggle: vi.fn() } };
     vi.stubGlobal('document', {
       body: { dataset: {} },
@@ -190,6 +193,54 @@ describe('timer state changes', () => {
     vi.mocked(document.getElementById).mockReturnValue(null);
     app.pauseResumeBtn.querySelector.mockReturnValue(null);
     expect(() => app.onStateChange(state, null)).not.toThrow();
+  });
+});
+
+describe('timer document title', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { title: 'Tomato Master', body: { dataset: {} } });
+    app.defaultTitle = document.title;
+    app.timerDisplay = { textContent: '' };
+    app.timerLabel = { textContent: '' };
+    app.pauseResumeBtn = { style: {} };
+    app.cancelBtn = { style: {} };
+    app.sideQuestCard = { classList: { toggle: vi.fn() } };
+    app.updateTimerPlaybackControls = vi.fn();
+    app.updateTimerButtons = vi.fn();
+    app.updateRingProgress = vi.fn();
+  });
+
+  it.each([
+    { type: 'work', label: 'Work Session', initial: '25:00', ticked: '24:59', duration: 1500 },
+    { type: 'short-break', label: 'Short Break', initial: '05:00', ticked: '04:59', duration: 300 },
+    { type: 'long-break', label: 'Long Break', initial: '15:00', ticked: '14:59', duration: 900 },
+  ] as const)('tracks the full $type lifecycle', ({ type, label, initial, ticked, duration }) => {
+    let tick = () => {};
+    app.timer = new PomodoroTimer({
+      onTick: (remaining) => app.onTick(remaining),
+      onStateChange: (state, timerType) => app.onStateChange(state, timerType),
+      onComplete: vi.fn(),
+    }, (callback) => {
+      tick = callback;
+      return 1;
+    }, vi.fn());
+
+    app.timer.start(type);
+    expect(document.title).toBe(`${initial} — ${label} (Running) — Tomato Master`);
+    tick();
+    expect(document.title).toBe(`${ticked} — ${label} (Running) — Tomato Master`);
+    app.timer.pause();
+    expect(document.title).toBe(`${ticked} — ${label} (Paused) — Tomato Master`);
+    app.timer.resume();
+    expect(document.title).toBe(`${ticked} — ${label} (Running) — Tomato Master`);
+    app.timer.cancel();
+    expect(document.title).toBe('Tomato Master');
+
+    app.timer.start(type);
+    for (let second = 0; second < duration; second++) {
+      tick();
+    }
+    expect(document.title).toBe('Tomato Master');
   });
 });
 

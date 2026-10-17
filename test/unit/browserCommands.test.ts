@@ -18,6 +18,8 @@ describe('browser command helpers', () => {
       getByRole: vi.fn(() => locator), getByLabel: vi.fn(() => locator),
       getByText: vi.fn(() => locator), getByTestId: vi.fn(() => locator),
       mouse: { move: vi.fn(), down: vi.fn(), up: vi.fn() },
+      title: vi.fn(() => 'Page title'),
+      clock: { install: vi.fn(), pauseAt: vi.fn(), runFor: vi.fn() },
     };
     commandContext.context.newPage.mockResolvedValue(page as Page);
     await browserCommands.openAppPage(commandContext);
@@ -25,6 +27,20 @@ describe('browser command helpers', () => {
 
   afterEach(async () => {
     await browserCommands.closeAppPage(commandContext);
+  });
+
+  it('reads the app page title', async () => {
+    expect(await browserCommands.appTitle(commandContext)).toBe('Page title');
+    expect(page.title).toHaveBeenCalledOnce();
+  });
+
+  it('freezes and advances the app clock', async () => {
+    await browserCommands.freezeAppClock(commandContext);
+    expect(page.clock.install).toHaveBeenCalledExactlyOnceWith({ time: new Date('2026-01-01T00:00:00Z') });
+    expect(page.clock.pauseAt).toHaveBeenCalledExactlyOnceWith(new Date('2026-01-01T00:00:01Z'));
+    expect(page.clock.install).toHaveBeenCalledBefore(page.clock.pauseAt);
+    await browserCommands.advanceAppClock(commandContext, 2000);
+    expect(page.clock.runFor).toHaveBeenCalledExactlyOnceWith(2000);
   });
 
   it.each([

@@ -44,6 +44,29 @@ npm run serve
 
 Then open the preview URL shown by Vite in your browser.
 
+## Container image
+
+The [Container image workflow](.github/workflows/container.yml) builds the existing
+`Dockerfile` on pull requests without logging in or publishing. Pushes to `main`,
+version tags matching `v*`, and manual runs on `main` or those tags publish to
+`ghcr.io/qheaden/tomato-master`, using the workflow's built-in `GITHUB_TOKEN`.
+Manual runs on other branches only build; no registry credentials are required.
+
+Published images have a `sha-<full-commit-sha>` tag. Builds from `main` also update
+`latest`; semantic version tags such as `v1.2.3` produce `1.2.3`, `1.2`, and `1`
+image tags (prereleases only produce their full version tag). Release tags do not
+update `latest`.
+
+Run a published image locally:
+
+```bash
+docker run --rm -p 8080:80 ghcr.io/qheaden/tomato-master:latest
+```
+
+Then open <http://localhost:8080>. Package visibility is managed separately in
+GitHub's package settings; private images require `docker login ghcr.io` before
+pulling.
+
 ## Linting
 
 Run ESLint across application code, tests, and JavaScript/TypeScript configuration:

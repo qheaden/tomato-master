@@ -66,6 +66,17 @@ function getAppPage(sessionId: string): Page {
 }
 
 export const browserCommands = {
+  appTitle: async ({ sessionId }: BrowserCommandContext) => {
+    return getAppPage(sessionId).title();
+  },
+  freezeAppClock: async ({ sessionId }: BrowserCommandContext) => {
+    const page = getAppPage(sessionId);
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  },
+  advanceAppClock: async ({ sessionId }: BrowserCommandContext, milliseconds: number) => {
+    await getAppPage(sessionId).clock.runFor(milliseconds);
+  },
   openAppPage: async ({ context, sessionId }: BrowserCommandContext) => {
     const existing = appPages.get(sessionId);
     if (existing && !existing.isClosed()) {

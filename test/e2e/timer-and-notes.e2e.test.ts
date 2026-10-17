@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import { AppHarness, closeApp, setupApp } from './helpers/appFrame';
 
@@ -11,6 +12,32 @@ describe('Tomato Master timer and notes', () => {
 
   afterEach(async () => {
     await closeApp();
+  });
+
+  test('keeps the title in sync with running, paused, resumed, and idle clocks', async () => {
+    await commands.freezeAppClock();
+    expect(await commands.appTitle()).toBe('Tomato Master');
+    await app.getByRole('button', { name: 'Start work session' }).click();
+    expect(await commands.appTitle()).toBe('25:00 — Work Session (Running) — Tomato Master');
+    await commands.advanceAppClock(2000);
+    expect(await commands.appTitle()).toBe('24:58 — Work Session (Running) — Tomato Master');
+    await app.getByRole('button', { name: 'Pause timer' }).click();
+    expect(await commands.appTitle()).toBe('24:58 — Work Session (Paused) — Tomato Master');
+    await commands.advanceAppClock(5000);
+    expect(await commands.appTitle()).toBe('24:58 — Work Session (Paused) — Tomato Master');
+    await app.getByRole('button', { name: 'Resume timer' }).click();
+    expect(await commands.appTitle()).toBe('24:58 — Work Session (Running) — Tomato Master');
+    await commands.advanceAppClock(1000);
+    expect(await commands.appTitle()).toBe('24:57 — Work Session (Running) — Tomato Master');
+    await app.getByRole('button', { name: 'Cancel timer' }).click();
+    expect(await commands.appTitle()).toBe('Tomato Master');
+    await app.getByRole('button', { name: 'Skip' }).click();
+    await app.getByRole('button', { name: 'Start short break' }).click();
+    expect(await commands.appTitle()).toBe('05:00 — Short Break (Running) — Tomato Master');
+    await commands.advanceAppClock(5 * 60 * 1000);
+    expect(await commands.appTitle()).toBe('Tomato Master');
+    await app.getByRole('button', { name: 'Start long break' }).click();
+    expect(await commands.appTitle()).toBe('15:00 — Long Break (Running) — Tomato Master');
   });
 
   test('runs a work session, pauses, resumes, cancels, and saves a context note', async () => {

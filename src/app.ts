@@ -22,6 +22,7 @@ export class TomatoMasterApp {
   private noteManager: NoteManager;
   private notificationService: NotificationService;
   private _timerCancelledByUser = false;
+  private readonly defaultTitle = document.title;
 
   // Timer UI elements
   private timerDisplay!: HTMLElement;
@@ -574,6 +575,17 @@ export class TomatoMasterApp {
   private onTick(remaining: number): void {
     this.timerDisplay.textContent = this.timer.formatTime(remaining);
     this.updateRingProgress(remaining);
+    this.updateDocumentTitle(remaining);
+  }
+
+  private updateDocumentTitle(remaining: number): void {
+    const state = this.timer.getState();
+    if (state === 'idle') {
+      document.title = this.defaultTitle;
+      return;
+    }
+    const status = state === 'paused' ? 'Paused' : 'Running';
+    document.title = `${this.timer.formatTime(remaining)} — ${this.timerLabel.textContent} (${status}) — ${this.defaultTitle}`;
   }
 
   private onStateChange(state: TimerState, type: TimerType | null): void {
@@ -597,6 +609,7 @@ export class TomatoMasterApp {
       delete document.body.dataset.timerType;
     }
 
+    this.updateDocumentTitle(this.timer.getRemaining());
     this.updateTimerButtons(type);
 
     const workRunning = state === 'running' && type === 'work';
