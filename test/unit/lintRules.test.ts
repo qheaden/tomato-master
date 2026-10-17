@@ -82,9 +82,9 @@ do {
   });
 
   it.each([
-    { branches: 8, errors: 0 },
-    { branches: 9, errors: 1 },
-  ])('enforces complexity below 10: $branches branches', async ({ branches, errors }) => {
+    { branches: 4, errors: 0 },
+    { branches: 5, errors: 1 },
+  ])('enforces maximum complexity 5: $branches branches', async ({ branches, errors }) => {
     const body = Array.from({ length: branches }, (_, i) => `if (value === ${i}) {\n  return ${i};\n}`).join('\n');
     const messages = await lint(`function example(value: number) {\n${body}\n}`);
     expect(messages).toHaveLength(errors);

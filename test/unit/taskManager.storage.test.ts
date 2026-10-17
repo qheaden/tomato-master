@@ -89,6 +89,14 @@ describe('TaskManager - storage persistence', () => {
   });
 
   describe('loading from storage', () => {
+    it('defaults missing state fields when restoring storage', () => {
+      const storage = makeStorage({ [STORAGE_KEY]: '{}' });
+      const manager = new TaskManager({ onTasksChanged, storage });
+      expect(manager.getTasks()).toEqual([]);
+      expect(manager.getActiveTask()).toBeNull();
+      expect(manager.addTask('First task').id).toBe('1');
+    });
+
     it('should restore tasks from storage on construction', () => {
       const storage = makeStorage();
       const manager1 = new TaskManager({ onTasksChanged, storage });

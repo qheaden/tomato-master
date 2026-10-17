@@ -17,7 +17,7 @@ export default [
       'curly': ['error', 'all'],
       '@stylistic/brace-style': ['error', '1tbs', { allowSingleLine: false }],
       'local/control-block-newline': 'error',
-      'complexity': ['error', { max: 9 }],
+      'complexity': ['error', { max: 5 }],
     },
   },
 ];

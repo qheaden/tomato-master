@@ -56,7 +56,7 @@ Use `npm run lint:fix` to automatically fix brace violations. Control statements
 require braces, opening braces stay on the same line, and `else`, `catch`, and
 `finally` follow the preceding closing brace on the same line (1TBS style).
 Single-line blocks are not allowed. Functions must have cyclomatic complexity
-below 10 (maximum 9); complexity violations require manual refactoring.
+of at most 5; complexity violations require manual refactoring.
 A local ESLint rule requires a newline before unrelated statements after control
 blocks, while allowing continuation keywords such as `else` and `catch`.
 

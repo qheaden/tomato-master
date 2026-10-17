@@ -21,20 +21,20 @@ describe('Tomato Master preferences and YouTube playlist UI', () => {
 
     await darkTheme.click();
     expect(await body.attribute('data-theme')).toBe('dark');
-    expect((await darkTheme.className()) ?? '').toContain('active');
-    expect((await lightTheme.className()) ?? '').not.toContain('active');
-    expect((await systemTheme.className()) ?? '').not.toContain('active');
+    expect(await darkTheme.className()).toContain('active');
+    expect(await lightTheme.className()).not.toContain('active');
+    expect(await systemTheme.className()).not.toContain('active');
 
     await lightTheme.click();
     expect(await body.attribute('data-theme')).toBe('light');
-    expect((await lightTheme.className()) ?? '').toContain('active');
-    expect((await darkTheme.className()) ?? '').not.toContain('active');
+    expect(await lightTheme.className()).toContain('active');
+    expect(await darkTheme.className()).not.toContain('active');
 
     await systemTheme.click();
     expect((await body.attribute('data-theme'))).toMatch(/^(light|dark)$/);
-    expect((await systemTheme.className()) ?? '').toContain('active');
-    expect((await lightTheme.className()) ?? '').not.toContain('active');
-    expect((await darkTheme.className()) ?? '').not.toContain('active');
+    expect(await systemTheme.className()).toContain('active');
+    expect(await lightTheme.className()).not.toContain('active');
+    expect(await darkTheme.className()).not.toContain('active');
   });
 
   test('loads and removes a YouTube playlist URL without needing the external player API', async () => {

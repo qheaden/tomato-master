@@ -57,6 +57,12 @@ describe('NoteManager - storage persistence', () => {
   });
 
   describe('loading from storage', () => {
+    it.each(['null', '{}', '{"text":""}'])('ignores stored notes without text: %s', (raw) => {
+      const storage = makeStorage({ [STORAGE_KEY]: raw });
+      const manager = new NoteManager({ onNoteSet, onNoteRequested, storage });
+      expect(manager.getCurrentNote()).toBeNull();
+    });
+
     it('should restore note from storage on construction', () => {
       const storage = makeStorage();
       const manager1 = new NoteManager({ onNoteSet, onNoteRequested, storage });

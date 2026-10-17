@@ -1,4 +1,4 @@
-import { type Page } from 'playwright';
+import { type Locator, type Page } from 'playwright';
 
 export const APP_BASE_URL = 'http://localhost:5173';
 
@@ -22,7 +22,7 @@ const appPages = new Map<string, Page>();
 function getAppLocator(page: Page, target: AppLocatorTarget) {
   switch (target.kind) {
     case 'role':
-      return page.getByRole(target.role as never, target.name ? { name: target.name } : undefined);
+      return getRoleLocator(page, target);
     case 'label':
       return page.getByLabel(target.text);
     case 'text':
@@ -30,6 +30,29 @@ function getAppLocator(page: Page, target: AppLocatorTarget) {
     case 'testid':
       return page.getByTestId(target.text);
   }
+}
+
+function getRoleLocator(page: Page, target: Extract<AppLocatorTarget, { kind: 'role' }>) {
+  return page.getByRole(target.role as never, target.name ? { name: target.name } : undefined);
+}
+
+async function getDragCoordinates(source: Locator, destination: Locator, dropPosition: 'center' | 'bottom') {
+  const sourceBox = await source.boundingBox();
+  const destinationBox = await destination.boundingBox();
+  if (!sourceBox || !destinationBox) {
+    throw new Error('Could not calculate drag coordinates');
+  }
+
+  return {
+    start: {
+      clientX: sourceBox.x + sourceBox.width / 2,
+      clientY: sourceBox.y + sourceBox.height / 2,
+    },
+    end: {
+      clientX: destinationBox.x + destinationBox.width / 2,
+      clientY: dropPosition === 'bottom' ? destinationBox.y + destinationBox.height + 12 : destinationBox.y + destinationBox.height / 2,
+    },
+  };
 }
 
 function getAppPage(sessionId: string): Page {
@@ -112,21 +135,7 @@ export const browserCommands = {
     const page = getAppPage(sessionId);
     const sourceLocator = getAppLocator(page, source);
     const destinationLocator = getAppLocator(page, destination);
-    const sourceBox = await sourceLocator.boundingBox();
-    const destinationBox = await destinationLocator.boundingBox();
-
-    if (!sourceBox || !destinationBox) {
-      throw new Error('Could not calculate drag coordinates');
-    }
-
-    const start = {
-      clientX: sourceBox.x + sourceBox.width / 2,
-      clientY: sourceBox.y + sourceBox.height / 2,
-    };
-    const end = {
-      clientX: destinationBox.x + destinationBox.width / 2,
-      clientY: dropPosition === 'bottom' ? destinationBox.y + destinationBox.height + 12 : destinationBox.y + destinationBox.height / 2,
-    };
+    const { start, end } = await getDragCoordinates(sourceLocator, destinationLocator, dropPosition);
 
     if (pointerType === 'mouse') {
       await page.mouse.move(start.clientX, start.clientY);

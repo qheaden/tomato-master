@@ -48,10 +48,7 @@ export class TaskManager {
       return;
     }
     try {
-      const state: PersistedTaskState = JSON.parse(raw);
-      this.tasks = state.tasks ?? [];
-      this.activeTaskId = state.activeTaskId ?? null;
-      this.nextId = state.nextId ?? this.tasks.length + 1;
+      this.restoreState(JSON.parse(raw));
     } catch {
       // ignore corrupt data
     }
@@ -67,6 +64,12 @@ export class TaskManager {
       nextId: this.nextId,
     };
     this.storage.setItem(this.storageKey, JSON.stringify(state));
+  }
+
+  private restoreState(state: PersistedTaskState): void {
+    this.tasks = state.tasks ?? [];
+    this.activeTaskId = state.activeTaskId ?? null;
+    this.nextId = state.nextId ?? this.tasks.length + 1;
   }
 
   addTask(text: string): Task {

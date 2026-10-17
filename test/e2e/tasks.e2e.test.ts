@@ -39,6 +39,7 @@ describe('Tomato Master tasks', () => {
     expect(await tasksList.text()).toContain('Write docs');
     expect(await app.getByText('Working on:').visible()).toBe(true);
     expect(await app.getByTestId('active-task-display').text()).toBe('Write docs');
+    expect(await app.getByTestId('tasks-item-1').className()).toContain('active-task');
 
     await taskInput.fill('Review PR');
     await addTask.click();
@@ -47,9 +48,12 @@ describe('Tomato Master tasks', () => {
 
     await app.getByText('Review PR').click();
     expect(await app.getByTestId('active-task-display').text()).toBe('Review PR');
+    expect(await app.getByTestId('tasks-item-2').className()).toContain('active-task');
+    expect(await app.getByTestId('tasks-item-1').className()).not.toContain('active-task');
 
     await app.getByRole('checkbox', { name: 'Mark "Write docs" as complete' }).click();
     expect(await app.getByRole('checkbox', { name: 'Mark "Write docs" as complete' }).checked()).toBe(true);
+    expect(await app.getByTestId('tasks-item-1').className()).toContain('completed');
     expect(await app.getByTestId('active-task-display').text()).toBe('Review PR');
 
     await app.getByRole('button', { name: 'Delete task "Review PR"' }).click();

@@ -75,6 +75,59 @@ describe('YouTube state changes', () => {
   });
 });
 
+describe('YouTube playlist loading and timer synchronization', () => {
+  beforeEach(() => {
+    app.player = { playVideo: vi.fn(), pauseVideo: vi.fn(), setSize: vi.fn(), loadPlaylist: vi.fn() };
+    app.youtubeApiReady = true;
+    vi.stubGlobal('window', { YT: { Player: vi.fn(function () {
+      return app.player;
+    }) } });
+  });
+
+  it.each([
+    { ready: false, yt: { Player: vi.fn() } },
+    { ready: true, yt: undefined },
+    { ready: true, yt: {} },
+  ])('queues a playlist until the API is available: %s', ({ ready, yt }) => {
+    app.youtubeApiReady = ready;
+    window.YT = yt;
+    app.loadYouTubePlaylist('playlist', 'saved-url');
+    expect(app.pendingYouTubePlaylistUrl).toBe('saved-url');
+    expect(app.player.loadPlaylist).not.toHaveBeenCalled();
+  });
+
+  it('creates a player or loads a playlist into the existing player', () => {
+    const player = app.player;
+    app.player = null;
+    vi.mocked(window.YT.Player).mockImplementation(function () {
+      return player;
+    });
+    app.loadYouTubePlaylist('playlist', 'url');
+    expect(window.YT.Player).toHaveBeenCalledWith('youtube-player-container', expect.objectContaining({
+      playerVars: { listType: 'playlist', list: 'playlist', playsinline: 1 },
+    }));
+    app.loadYouTubePlaylist('next', 'url');
+    expect(player.setSize).toHaveBeenCalledWith('100%', '100%');
+    expect(player.loadPlaylist).toHaveBeenCalledWith({ listType: 'playlist', list: 'next' });
+  });
+
+  it.each([
+    { type: 'work', state: 'running', method: 'playVideo' },
+    { type: 'work', state: 'paused', method: 'pauseVideo' },
+    { type: 'short-break', state: 'running', method: 'pauseVideo' },
+    { type: 'long-break', state: 'idle', method: 'pauseVideo' },
+  ])('synchronizes $type/$state', ({ type, state, method }) => {
+    app.syncYouTubeWithTimer(type, state);
+    expect(app.player[method]).toHaveBeenCalledOnce();
+  });
+
+  it.each([null, {}, { playVideo: vi.fn() }, { pauseVideo: vi.fn() }])('ignores incomplete player APIs: %s', (player) => {
+    app.player = player;
+    expect(() => app.syncYouTubeWithTimer('work', 'running')).not.toThrow();
+    expect(app.canControlYouTubePlayback()).toBe(false);
+  });
+});
+
 describe('timer state changes', () => {
   let icon: { textContent: string };
   let timerCard: { classList: { toggle: ReturnType<typeof vi.fn> } };
@@ -200,5 +253,108 @@ describe('drag completion', () => {
     app.finishDrag({ clientX: 10, clientY: 20 });
     expect(app.getTaskRowFromPoint).not.toHaveBeenCalled();
     expect(app.clearDragState).not.toHaveBeenCalled();
+  });
+});
+
+describe('drag feedback and drop boundaries', () => {
+  beforeEach(() => {
+    app.draggedTaskId = 'dragged';
+    app.draggedTaskListType = 'tasks';
+    app.draggedTaskElement = {};
+    app.setCurrentDropTarget = vi.fn();
+    app.setBottomDropTarget = vi.fn();
+    app.getTaskRowFromPoint = vi.fn(() => null);
+    app.getBottomDropListType = vi.fn(() => 'tasks');
+  });
+
+  it('highlights another row in the same list', () => {
+    app.getTaskRowFromPoint.mockReturnValue({ dataset: { listType: 'tasks', id: 'target' } });
+    app.handleDragPointerMove({ clientX: 1, clientY: 2 });
+    expect(app.setCurrentDropTarget).toHaveBeenCalledWith('target');
+    expect(app.setBottomDropTarget).toHaveBeenCalledWith(null);
+  });
+
+  it.each(['tasks', 'side-quests'])('only highlights the bottom of the dragged list: %s', (listType) => {
+    app.getBottomDropListType.mockReturnValue(listType);
+    app.handleDragPointerMove({ clientX: 1, clientY: 2 });
+    expect(app.setCurrentDropTarget).toHaveBeenCalledWith(null);
+    expect(app.setBottomDropTarget).toHaveBeenCalledWith(listType === 'tasks' ? 'tasks' : null);
+  });
+
+  it.each(['draggedTaskId', 'draggedTaskListType', 'draggedTaskElement'])('ignores moves without %s', (property) => {
+    app[property] = null;
+    app.handleDragPointerMove({ clientX: 1, clientY: 2 });
+    expect(app.getTaskRowFromPoint).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { x: 0, y: 80, expected: 'tasks' },
+    { x: 100, y: 132, expected: 'tasks' },
+    { x: -1, y: 80, expected: null },
+    { x: 101, y: 80, expected: null },
+    { x: 50, y: -1, expected: null },
+    { x: 50, y: 133, expected: null },
+    { x: 50, y: 79, expected: null },
+  ])('finds the bottom drop area at $x/$y', ({ x, y, expected }) => {
+    app.getBottomDropListType = App.prototype['getBottomDropListType'];
+    const row = { getBoundingClientRect: () => ({ bottom: 80 }) };
+    app.taskList = {
+      getBoundingClientRect: () => ({ left: 0, right: 100, top: 0, bottom: 100 }),
+      querySelectorAll: () => [row],
+    };
+    app.sideQuestList = { ...app.taskList, querySelectorAll: () => [] };
+    expect(app.getBottomDropListType(x, y)).toBe(expected);
+  });
+});
+
+describe('task display feedback', () => {
+  it.each([false, true])('renders completed and active row classes: completed=%s', (completed) => {
+    const elements: any[] = [];
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => {
+        const element = { className: '', classList: { toggle: vi.fn() }, dataset: {}, setAttribute: vi.fn(), addEventListener: vi.fn(), appendChild: vi.fn() };
+        elements.push(element);
+        return element;
+      }),
+    });
+    const listElement = { innerHTML: '', appendChild: vi.fn() };
+    const task = { id: '1', text: 'Task', completed };
+    app.renderTaskList({ tasks: [task], activeTask: task, listElement, listType: 'tasks', manager: {} });
+    expect(elements[0].className).toBe('task-item');
+    expect(elements[0].classList.toggle).toHaveBeenCalledWith('completed', completed);
+    expect(elements[0].classList.toggle).toHaveBeenCalledWith('active-task', true);
+    expect(listElement.appendChild).toHaveBeenCalledWith(elements[0]);
+  });
+
+  it('moves the drop highlight from the previous row to the new row', () => {
+    const previous = { classList: { toggle: vi.fn() } };
+    const next = { classList: { toggle: vi.fn() } };
+    const querySelector = vi.fn().mockReturnValueOnce(previous).mockReturnValueOnce(next);
+    app.getListElement = vi.fn(() => ({ querySelector }));
+    app.currentDropTargetId = 'previous';
+    app.draggedTaskListType = 'tasks';
+    app.setCurrentDropTarget('next');
+    expect(previous.classList.toggle).toHaveBeenCalledWith('drag-over', false);
+    expect(next.classList.toggle).toHaveBeenCalledWith('drag-over', true);
+    expect(app.currentDropTargetId).toBe('next');
+    app.setCurrentDropTarget('next');
+    expect(querySelector).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([null, { text: 'Active task' }])('updates the active task banner: %s', (task) => {
+    const toggle = vi.fn();
+    const display = { textContent: '', parentElement: { parentElement: { classList: { toggle } } } };
+    app.updateActiveTaskDisplay(display, task);
+    expect(display.textContent).toBe(task ? task.text : '');
+    expect(toggle).toHaveBeenCalledWith('hidden', !task);
+  });
+
+  it('handles missing banner ancestors and drop rows', () => {
+    app.updateActiveTaskDisplay({ parentElement: null }, null);
+    app.getListElement = vi.fn(() => ({ querySelector: () => null }));
+    expect(() => app.toggleTaskDropTarget('task', 'tasks', true)).not.toThrow();
+    app.toggleTaskDropTarget(null, 'tasks', true);
+    app.toggleTaskDropTarget('task', null, true);
+    expect(app.getListElement).toHaveBeenCalledOnce();
   });
 });

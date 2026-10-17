@@ -36,10 +36,7 @@ export class NoteManager {
       return;
     }
     try {
-      const note: Note = JSON.parse(raw);
-      if (note && note.text) {
-        this.currentNote = note;
-      }
+      this.restoreNote(JSON.parse(raw));
     } catch {
       // ignore corrupt data
     }
@@ -53,6 +50,12 @@ export class NoteManager {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.currentNote));
     } else {
       this.storage.setItem(STORAGE_KEY, '');
+    }
+  }
+
+  private restoreNote(note: Note | null): void {
+    if (note && note.text) {
+      this.currentNote = note;
     }
   }
 

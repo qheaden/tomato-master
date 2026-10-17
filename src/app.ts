@@ -290,6 +290,10 @@ export class TomatoMasterApp {
     localStorage.setItem('youtube-playlist-url', inputUrl);
     this.updatePlaylistButton(true);
 
+    this.loadYouTubePlaylist(playlistId, inputUrl);
+  }
+
+  private loadYouTubePlaylist(playlistId: string, inputUrl: string): void {
     if (!this.youtubeApiReady || !window.YT || typeof window.YT.Player !== 'function') {
       this.pendingYouTubePlaylistUrl = inputUrl;
       return;
@@ -350,12 +354,14 @@ export class TomatoMasterApp {
       this.stopTrackingPlayback();
     }
 
-    if (timerType === 'work' && state === PLAYER_STATE.PLAYING) {
-      // Player is playing during work session - this is fine
-    } else if (timerType !== 'work' || state === PLAYER_STATE.PAUSED || state === PLAYER_STATE.ENDED) {
-      if (this.player && typeof this.player.pauseVideo === 'function') {
-        this.player.pauseVideo();
-      }
+    if (timerType !== 'work' || [PLAYER_STATE.PAUSED, PLAYER_STATE.ENDED].includes(state)) {
+      this.pauseYouTube();
+    }
+  }
+
+  private pauseYouTube(): void {
+    if (this.player && typeof this.player.pauseVideo === 'function') {
+      this.player.pauseVideo();
     }
   }
 
@@ -469,7 +475,7 @@ export class TomatoMasterApp {
   }
 
   private syncYouTubeWithTimer(type: TimerType, timerState: string): void {
-    if (!this.player || typeof this.player.playVideo !== 'function' || typeof this.player.pauseVideo !== 'function') {
+    if (!this.canControlYouTubePlayback()) {
       return;
     }
 
@@ -478,6 +484,12 @@ export class TomatoMasterApp {
     } else {
       this.player.pauseVideo();
     }
+  }
+
+  private canControlYouTubePlayback(): boolean {
+    return Boolean(this.player
+      && typeof this.player.playVideo === 'function'
+      && typeof this.player.pauseVideo === 'function');
   }
 
   private onTimerComplete(type: TimerType): void {
@@ -597,20 +609,20 @@ export class TomatoMasterApp {
     timerCard?.classList.toggle('timer-paused', state === 'paused');
 
     if (state === 'running') {
-      const icon = this.pauseResumeBtn.querySelector('.material-icons');
-      if (icon) {
-        icon.textContent = 'pause';
-      }
-      this.pauseResumeBtn.setAttribute('aria-label', 'Pause timer');
+      this.updatePauseResumeButton('pause', 'Pause timer');
     } else if (state === 'paused') {
-      const icon = this.pauseResumeBtn.querySelector('.material-icons');
-      if (icon) {
-        icon.textContent = 'play_arrow';
-      }
-      this.pauseResumeBtn.setAttribute('aria-label', 'Resume timer');
+      this.updatePauseResumeButton('play_arrow', 'Resume timer');
     } else {
       this.resetTimerDisplay();
     }
+  }
+
+  private updatePauseResumeButton(iconText: string, label: string): void {
+    const icon = this.pauseResumeBtn.querySelector('.material-icons');
+    if (icon) {
+      icon.textContent = iconText;
+    }
+    this.pauseResumeBtn.setAttribute('aria-label', label);
   }
 
   private updateTimerButtons(activeType: TimerType | null): void {
@@ -700,7 +712,9 @@ export class TomatoMasterApp {
 
     tasks.forEach(task => {
       const li = document.createElement('li');
-      li.className = `task-item${task.completed ? ' completed' : ''}${task.id === activeTask?.id ? ' active-task' : ''}`;
+      li.className = 'task-item';
+      li.classList.toggle('completed', task.completed);
+      li.classList.toggle('active-task', task.id === activeTask?.id);
       li.dataset.id = task.id;
       li.dataset.listType = listType;
       li.dataset.testid = `${listType}-item-${task.id}`;
@@ -760,12 +774,12 @@ export class TomatoMasterApp {
   }
 
   private handleDragPointerMove(event: PointerEvent): void {
-    if (!this.draggedTaskId || !this.draggedTaskListType || !this.draggedTaskElement) {
+    if (!this.isDragging()) {
       return;
     }
 
     const taskRow = this.getTaskRowFromPoint(event.clientX, event.clientY);
-    if (taskRow && taskRow.dataset.listType === this.draggedTaskListType && taskRow.dataset.id !== this.draggedTaskId) {
+    if (this.isTaskRowDropTarget(taskRow, this.draggedTaskListType, this.draggedTaskId)) {
       this.setCurrentDropTarget(taskRow.dataset.id ?? null);
       this.setBottomDropTarget(null);
       return;
@@ -774,6 +788,14 @@ export class TomatoMasterApp {
     this.setCurrentDropTarget(null);
     const bottomListType = this.getBottomDropListType(event.clientX, event.clientY);
     this.setBottomDropTarget(bottomListType === this.draggedTaskListType ? bottomListType : null);
+  }
+
+  private isDragging(): boolean {
+    return Boolean(this.draggedTaskId && this.draggedTaskListType && this.draggedTaskElement);
+  }
+
+  private isTaskRowDropTarget(taskRow: HTMLElement | null, listType: TaskListType | null, draggedTaskId: string | null): taskRow is HTMLElement {
+    return Boolean(taskRow && taskRow.dataset.listType === listType && taskRow.dataset.id !== draggedTaskId);
   }
 
   private finishDrag(event: PointerEvent): void {
@@ -786,7 +808,7 @@ export class TomatoMasterApp {
     const taskRow = this.getTaskRowFromPoint(event.clientX, event.clientY);
     const targetTaskId = this.getDropTargetTaskId(taskRow, draggedTaskListType, draggedTaskId);
     const bottomListType = this.getBottomDropListType(event.clientX, event.clientY);
-    const dropToBottom = bottomListType === draggedTaskListType || this.dragOverBottomListType === draggedTaskListType;
+    const dropToBottom = this.isBottomDropTarget(bottomListType, draggedTaskListType);
 
     if (targetTaskId) {
       this.getManagerForListType(draggedTaskListType).moveTaskBefore(draggedTaskId, targetTaskId);
@@ -795,6 +817,10 @@ export class TomatoMasterApp {
     }
 
     this.clearDragState();
+  }
+
+  private isBottomDropTarget(bottomListType: TaskListType | null, draggedTaskListType: TaskListType): boolean {
+    return bottomListType === draggedTaskListType || this.dragOverBottomListType === draggedTaskListType;
   }
 
   private getDropTargetTaskId(taskRow: HTMLElement | null, listType: TaskListType, draggedTaskId: string): string | null {
@@ -819,8 +845,7 @@ export class TomatoMasterApp {
     ];
 
     for (const candidate of candidates) {
-      const rect = candidate.element.getBoundingClientRect();
-      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom + 32) {
+      if (!this.isWithinDropBounds(candidate.element, clientX, clientY)) {
         continue;
       }
 
@@ -838,6 +863,11 @@ export class TomatoMasterApp {
     return null;
   }
 
+  private isWithinDropBounds(element: HTMLElement, clientX: number, clientY: number): boolean {
+    const rect = element.getBoundingClientRect();
+    return !(clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom + 32);
+  }
+
   private setCurrentDropTarget(taskId: string | null): void {
     if (this.currentDropTargetId === taskId) {
       return;
@@ -845,16 +875,15 @@ export class TomatoMasterApp {
 
     const activeListType = this.draggedTaskListType;
 
-    if (this.currentDropTargetId && activeListType) {
-      const previous = this.getListElement(activeListType).querySelector(`.task-item[data-id="${this.currentDropTargetId}"]`);
-      previous?.classList.remove('drag-over');
-    }
-
+    this.toggleTaskDropTarget(this.currentDropTargetId, activeListType, false);
     this.currentDropTargetId = taskId;
+    this.toggleTaskDropTarget(taskId, activeListType, true);
+  }
 
-    if (taskId && activeListType) {
-      const next = this.getListElement(activeListType).querySelector(`.task-item[data-id="${taskId}"]`);
-      next?.classList.add('drag-over');
+  private toggleTaskDropTarget(taskId: string | null, listType: TaskListType | null, active: boolean): void {
+    if (taskId && listType) {
+      const row = this.getListElement(listType).querySelector(`.task-item[data-id="${taskId}"]`);
+      row?.classList.toggle('drag-over', active);
     }
   }
 
@@ -889,13 +918,8 @@ export class TomatoMasterApp {
   }
 
   private updateActiveTaskDisplay(display: HTMLElement, activeTask: Task | null): void {
-    if (activeTask) {
-      display.textContent = activeTask.text;
-      display.parentElement?.parentElement?.classList.remove('hidden');
-    } else {
-      display.textContent = '';
-      display.parentElement?.parentElement?.classList.add('hidden');
-    }
+    display.textContent = activeTask ? activeTask.text : '';
+    display.parentElement?.parentElement?.classList.toggle('hidden', !activeTask);
   }
 
   private showNoteModal(title?: string): void {
