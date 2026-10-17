@@ -44,6 +44,22 @@ npm run serve
 
 Then open the preview URL shown by Vite in your browser.
 
+## Linting
+
+Run ESLint across application code, tests, and JavaScript/TypeScript configuration:
+
+```bash
+npm run lint
+```
+
+Use `npm run lint:fix` to automatically fix brace violations. Control statements
+require braces, opening braces stay on the same line, and `else`, `catch`, and
+`finally` follow the preceding closing brace on the same line (1TBS style).
+Single-line blocks are not allowed. Functions must have cyclomatic complexity
+below 10 (maximum 9); complexity violations require manual refactoring.
+A local ESLint rule requires a newline before unrelated statements after control
+blocks, while allowing continuation keywords such as `else` and `catch`.
+
 ## Running Tests
 
 Run the unit test suite once:
@@ -82,4 +98,3 @@ All current unit tests run in Vitest's `node` environment; no `jsdom` setup is r
 4. **Pause / cancel** — use the pause and stop buttons that appear once a session is running
 5. **Leave a context note** — when a work session ends (or is cancelled), a prompt appears to write a quick note about where you left off; this note is shown when you return from your break
 6. **Complete tasks** — check the checkbox next to a task to mark it done, or use the delete button to remove it
-
