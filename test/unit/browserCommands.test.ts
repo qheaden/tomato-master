@@ -19,7 +19,7 @@ describe('browser command helpers', () => {
       getByText: vi.fn(() => locator), getByTestId: vi.fn(() => locator),
       mouse: { move: vi.fn(), down: vi.fn(), up: vi.fn() },
       title: vi.fn(() => 'Page title'),
-      clock: { install: vi.fn(), pauseAt: vi.fn(), runFor: vi.fn() },
+      clock: { install: vi.fn(), pauseAt: vi.fn(), runFor: vi.fn(), resume: vi.fn() },
     };
     commandContext.context.newPage.mockResolvedValue(page as Page);
     await browserCommands.openAppPage(commandContext);
@@ -41,6 +41,9 @@ describe('browser command helpers', () => {
     expect(page.clock.install).toHaveBeenCalledBefore(page.clock.pauseAt);
     await browserCommands.advanceAppClock(commandContext, 2000);
     expect(page.clock.runFor).toHaveBeenCalledExactlyOnceWith(2000);
+    await browserCommands.closeAppPage(commandContext);
+    expect(page.clock.resume).toHaveBeenCalledOnce();
+    expect(page.clock.resume).toHaveBeenCalledBefore(page.close);
   });
 
   it.each([

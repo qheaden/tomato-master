@@ -1,3 +1,4 @@
+import { setupTodoist } from './todoistSyncService';
 import { PomodoroTimer, TimerType, TimerState } from './timer';
 import { TaskManager, Task } from './taskManager';
 import { NoteManager, Note } from './noteManager';
@@ -115,6 +116,7 @@ export class TomatoMasterApp {
     this.renderNote(this.noteManager.getCurrentNote());
     this.initTheme();
 
+    setupTodoist(this.taskManager, import.meta.env.VITE_TODOIST_CLIENT_ID);
     this.initYouTube();
   }
 
@@ -246,12 +248,18 @@ export class TomatoMasterApp {
     });
   }
 
-  private initYouTube(): void {
+  private loadYouTubeApi(): void {
+    if (document.getElementById('youtube-api')) {
+      return;
+    }
     const tag = document.createElement('script');
+    tag.id = 'youtube-api';
     tag.src = 'https://www.youtube.com/iframe_api';
     const firstScriptTag = document.getElementsByTagName('script')[0];
     firstScriptTag.parentNode?.insertBefore(tag, firstScriptTag);
+  }
 
+  private initYouTube(): void {
     const savedUrl = localStorage.getItem('youtube-playlist-url');
     if (savedUrl) {
       this.youtubeUrlInput.value = savedUrl;
@@ -291,6 +299,7 @@ export class TomatoMasterApp {
     localStorage.setItem('youtube-playlist-url', inputUrl);
     this.updatePlaylistButton(true);
 
+    this.loadYouTubeApi();
     this.loadYouTubePlaylist(playlistId, inputUrl);
   }
 

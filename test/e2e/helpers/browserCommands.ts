@@ -18,6 +18,7 @@ type BrowserCommandContext = {
 };
 
 const appPages = new Map<string, Page>();
+const frozenPages = new WeakSet<Page>();
 
 function getAppLocator(page: Page, target: AppLocatorTarget) {
   switch (target.kind) {
@@ -66,6 +67,48 @@ function getAppPage(sessionId: string): Page {
 }
 
 export const browserCommands = {
+  exerciseTodoist: async ({ sessionId }: BrowserCommandContext) => {
+    const page = getAppPage(sessionId);
+    const items = new Map([['a', 'Imported']]);
+    const operations: string[] = [];
+    await page.route('https://app.todoist.com/oauth/authorize**', async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const callback = new URL(params.get('redirect_uri')!);
+      callback.searchParams.set('state', params.get('state')!);
+      callback.searchParams.set('code', 'mock');
+      await route.fulfill({ status: 302, headers: { location: callback.href } });
+    });
+    await page.route('https://api.todoist.com/**', async route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (path.endsWith('/access_token')) {
+        return route.fulfill({ json: { access_token: 'mock-token' } });
+      }
+      if (path.endsWith('/user')) {
+        return route.fulfill({ json: { id: 'account' } });
+      }
+      if (path.endsWith('/sync')) {
+        const [cmd] = JSON.parse(new URLSearchParams(req.postData()!).get('commands')!);
+        operations.push(cmd.type);
+        if (cmd.type === 'item_add') {
+          items.set('b', cmd.args.content);
+        } else {
+          items.delete(cmd.args.id);
+        }
+        return route.fulfill({ json: { sync_status: { [cmd.uuid]: 'ok' }, temp_id_mapping: { [cmd.temp_id]: 'b' } } });
+      }
+      return route.fulfill({ json: { results: Array.from(items, ([id, content]) => ({ id, content })) } });
+    });
+    await page.click('#td-connect');
+    await page.locator('#task-list').getByText('Imported', { exact: true }).waitFor();
+    await page.fill('#task-input', 'Local addition');
+    await page.click('#btn-add-task');
+    await page.getByText('Synced', { exact: true }).waitFor();
+    await page.locator('#task-list li').filter({ hasText: 'Imported' }).locator('input').check();
+    await page.getByText('Synced', { exact: true }).waitFor();
+    await page.click('#td-disconnect');
+    return { operations, remote: [...items.values()], local: await page.locator('#task-list .task-text').allTextContents() };
+  },
   appTitle: async ({ sessionId }: BrowserCommandContext) => {
     return getAppPage(sessionId).title();
   },
@@ -73,6 +116,7 @@ export const browserCommands = {
     const page = getAppPage(sessionId);
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+    frozenPages.add(page);
   },
   advanceAppClock: async ({ sessionId }: BrowserCommandContext, milliseconds: number) => {
     await getAppPage(sessionId).clock.runFor(milliseconds);
@@ -91,6 +135,10 @@ export const browserCommands = {
   closeAppPage: async ({ sessionId }: BrowserCommandContext) => {
     const page = appPages.get(sessionId);
     if (page) {
+      // Playwright clocks apply to the whole context, including subsequent test files.
+      if (frozenPages.has(page)) {
+        await page.clock.resume();
+      }
       await page.close();
       appPages.delete(sessionId);
     }
