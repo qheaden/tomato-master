@@ -63,7 +63,7 @@ export class TodoistSyncService {
 
   private async run() {
     if (!this.auth.account) {
-      this.auth.bind(await this.api.account());
+      await this.auth.bind(await this.api.account());
     }
     const account = this.auth.account!;
     this.tasks.connect(account);
@@ -121,8 +121,13 @@ export function setupTodoist(tasks: TaskManager, client?: string) {
       status('Connection failed · use HTTPS or localhost');
     }
   };
-  disconnect.onclick = () => {
-    auth.disconnect();
+  disconnect.onclick = async () => {
+    try {
+      await auth.disconnect();
+    } catch {
+      status('Could not clear saved login · retry disconnect');
+      return;
+    }
     tasks.connect();
     auth = new TodoistAuthService(client!);
     service = new TodoistSyncService(tasks, auth, status);
@@ -139,16 +144,19 @@ export function setupTodoist(tasks: TaskManager, client?: string) {
   document.addEventListener('visibilitychange', visible);
   window.setInterval(visible, 60000);
 
-  function initialize() {
+  async function initialize() {
     const params = new URLSearchParams(location.search);
     if (params.has('state') && (params.has('code') || params.has('error'))) {
       history.replaceState(null, '', redirect);
-      status('Connecting…');
+      label.textContent = 'Connecting…';
+      panel.hidden = false;
+      connect.hidden = true;
       void auth.callback(params, redirect).then(sync).catch(() => status('Authorization failed'));
     } else {
+      await auth.restore();
       status('');
       sync();
     }
   }
-  initialize();
+  void initialize().catch(() => status('Could not restore Todoist login'));
 }

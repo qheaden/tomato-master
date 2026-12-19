@@ -25,7 +25,7 @@ export class TodoistApi {
       return this.request(path, body, true);
     }
     if (!response.ok) {
-      this.fail(response);
+      await this.fail(response);
     }
     return response.json();
   }
@@ -38,12 +38,12 @@ export class TodoistApi {
     });
   }
 
-  private fail(response: Response): never {
+  private async fail(response: Response): Promise<never> {
     if (response.status === 429) {
       this.retryAt = Date.now() + (Number(response.headers.get('Retry-After')) || 60) * 1000;
     }
     if (response.status === 401) {
-      this.auth.clear();
+      await this.auth.clear();
     }
     throw new Error('Todoist request failed');
   }

@@ -67,8 +67,8 @@ function getAppPage(sessionId: string): Page {
 }
 
 export const browserCommands = {
-  exerciseTodoist: async ({ sessionId }: BrowserCommandContext) => {
-    const page = getAppPage(sessionId);
+  exerciseTodoist: async ({ sessionId, context }: BrowserCommandContext) => {
+    let page = getAppPage(sessionId);
     const items = new Map([['a', 'Imported']]);
     const operations: string[] = [];
     await page.route('https://app.todoist.com/oauth/authorize**', async route => {
@@ -78,11 +78,15 @@ export const browserCommands = {
       callback.searchParams.set('code', 'mock');
       await route.fulfill({ status: 302, headers: { location: callback.href } });
     });
-    await page.route('https://api.todoist.com/**', async route => {
+    const grants: string[] = [];
+    const grant = (body: URLSearchParams) => body.get('refresh_token') ?? body.get('grant_type')!;
+    const mockApi = (target: Page) => target.route('https://api.todoist.com/**', async route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (path.endsWith('/access_token')) {
-        return route.fulfill({ json: { access_token: 'mock-token' } });
+        const body = new URLSearchParams(req.postData()!);
+        grants.push(grant(body));
+        return route.fulfill({ json: { access_token: 'mock-token', refresh_token: 'refresh-' + grants.length } });
       }
       if (path.endsWith('/user')) {
         return route.fulfill({ json: { id: 'account' } });
@@ -99,15 +103,26 @@ export const browserCommands = {
       }
       return route.fulfill({ json: { results: Array.from(items, ([id, content]) => ({ id, content })) } });
     });
+    await mockApi(page);
     await page.click('#td-connect');
     await page.locator('#task-list').getByText('Imported', { exact: true }).waitFor();
+    await page.getByText('Synced', { exact: true }).waitFor();
+    await page.close();
+    page = await context.newPage();
+    appPages.set(sessionId, page);
+    await mockApi(page);
+    await page.goto(APP_BASE_URL);
+    await page.getByText('Synced', { exact: true }).waitFor();
     await page.fill('#task-input', 'Local addition');
     await page.click('#btn-add-task');
     await page.getByText('Synced', { exact: true }).waitFor();
     await page.locator('#task-list li').filter({ hasText: 'Imported' }).locator('input').check();
     await page.getByText('Synced', { exact: true }).waitFor();
     await page.click('#td-disconnect');
-    return { operations, remote: [...items.values()], local: await page.locator('#task-list .task-text').allTextContents() };
+    await page.waitForSelector('#td-connect');
+    await page.reload();
+    await page.waitForSelector('#td-connect');
+    return { grants, operations, remote: [...items.values()], local: await page.locator('#task-list .task-text').allTextContents() };
   },
   appTitle: async ({ sessionId }: BrowserCommandContext) => {
     return getAppPage(sessionId).title();

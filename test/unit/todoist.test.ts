@@ -1,4 +1,6 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { TodoistCredentials } from '../../src/todoistCredentials';
+import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { TodoistAuthService } from '../../src/todoistAuthService';
 import { TodoistSyncService } from '../../src/todoistSyncService';
@@ -16,6 +18,17 @@ function storage() {
 
 const redirect = 'http://localhost:5173/';
 const request = vi.fn();
+beforeEach(() => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  if (!navigator.locks) {
+    let queue = Promise.resolve();
+    vi.stubGlobal('navigator', { locks: { request: (_name: string, run: () => Promise<void>) => {
+      const result = queue.then(run);
+      queue = result.catch(() => undefined);
+      return result;
+    } } });
+  }
+});
 afterEach(() => {
   request.mockReset();
   vi.unstubAllGlobals();
@@ -41,6 +54,7 @@ test('PKCE proves possession of the verifier and refresh rotates credentials acr
   expect(await auth.token()).toBe('new');
   expect(request.mock.calls[1][1].body.get('refresh_token')).toBe('first');
   const restored = new TodoistAuthService('client', store);
+  await restored.restore();
   request.mockResolvedValueOnce(new Response(null, { status: 400 }));
   await expect(restored.token(true)).rejects.toThrow();
   expect(request.mock.calls[2][1].body.get('refresh_token')).toBe('second');
@@ -75,7 +89,7 @@ test('pagination follows opaque cursors and rate limits prevent immediate retrie
 
 test('offline create and completion survive reload, retry with stable IDs and reopen a recurring task', async () => {
   const { auth } = await login();
-  auth.bind('a');
+  await auth.bind('a');
   const config = { storage: storage(), onTasksChanged: vi.fn() };
   const tasks = new TaskManager(config);
   tasks.connect('a');
@@ -147,4 +161,57 @@ test('a failed second page never completes tasks from the missing page', async (
   await new TodoistSyncService(tasks, auth, vi.fn()).sync();
   expect(request.mock.calls[3][0]).toContain('cursor=next');
   expect(tasks.getIncompleteTasks().map(t => t.text)).toEqual(['Keep me']);
+});
+
+test('migrates the previous session and stores only encrypted refresh credentials', async () => {
+  const store = storage();
+  store.setItem('tomato-master:todoist', JSON.stringify({
+    client: 'client', access: 'temporary-access', refresh: 'sensitive-refresh', account: 'user', expires: Date.now() + 60000,
+  }));
+  const auth = new TodoistAuthService('client', store);
+  await auth.restore();
+  expect(await auth.token()).toBe('temporary-access');
+  expect(store.getItem('tomato-master:todoist')).toBeNull();
+  const vault = new TodoistCredentials('client');
+  const record = (await vault.read())!;
+  expect(record.key.algorithm).toMatchObject({ name: 'AES-GCM', length: 256 });
+  expect(record.key.extractable).toBe(false);
+  expect(JSON.stringify(record)).not.toContain('temporary-access');
+  expect(JSON.stringify(record)).not.toContain('sensitive-refresh');
+  expect(new TextDecoder().decode(record.ciphertext)).not.toContain('sensitive-refresh');
+  expect(await vault.decrypt(record)).toBe('sensitive-refresh');
+  new Uint8Array(record.ciphertext)[0] ^= 1;
+  await expect(vault.decrypt(record)).rejects.toThrow();
+  const other = new TodoistAuthService('other', storage());
+  await other.restore();
+  expect(other.connected).toBe(false);
+});
+
+test('two tabs serialize rotation, and disconnect prevents stale access and later restoration', async () => {
+  const { auth } = await login();
+  await auth.bind('user');
+  const tab = new TodoistAuthService('client', storage());
+  await tab.restore();
+  expect(tab.account).toBe('user');
+  request.mockResolvedValueOnce(Response.json({ access_token: 'a', refresh_token: 'second' }))
+    .mockResolvedValueOnce(Response.json({ access_token: 'b', refresh_token: 'third' }));
+  await Promise.all([tab.token(), auth.token(true)]);
+  expect(request.mock.calls.slice(1).map(([, init]) => init.body.get('refresh_token'))).toEqual(['first', 'second']);
+  await tab.disconnect();
+  expect(await new TodoistCredentials('client').read()).toBeUndefined();
+  await expect(auth.token()).rejects.toThrow('Connection changed');
+  const next = new TodoistAuthService('client', storage());
+  await next.restore();
+  expect(next.connected).toBe(false);
+});
+
+test('a temporary refresh failure preserves the saved login for retry', async () => {
+  await login();
+  const next = new TodoistAuthService('client', storage());
+  await next.restore();
+  request.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ access_token: 'back', refresh_token: 'rotated' }));
+  await expect(next.token()).rejects.toThrow();
+  expect(await next.token()).toBe('back');
+  expect(request.mock.calls[2][1].body.get('refresh_token')).toBe('first');
 });
