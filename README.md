@@ -121,3 +121,21 @@ All current unit tests run in Vitest's `node` environment; no `jsdom` setup is r
 4. **Pause / cancel** — use the pause and stop buttons that appear once a session is running
 5. **Leave a context note** — when a work session ends (or is cancelled), a prompt appears to write a quick note about where you left off; this note is shown when you return from your break
 6. **Complete tasks** — check the checkbox next to a task to mark it done, or use the delete button to remove it
+
+## Optional Todoist sync
+
+1. Register a **Public** OAuth application in the [Todoist developer console](https://developer.todoist.com/). Add the exact redirect URL `http://localhost:5173/` including the trailing slash. Use HTTPS for production and register the exact page URL there too.
+2. Add `VITE_TODOIST_CLIENT_ID=your_public_client_id` to `.env.local` in the repository root. Leave it unset to hide the integration. Vite embeds this value in the frontend at build time. Never supply a client secret or personal token.
+3. Run `npm ci` and `npm run dev` with Node 22.12+ or 24. Open http://localhost:5173/ and click **Connect Todoist** under Tasks. Authorize read/write access. Restart Vite after configuration changes.
+
+To verify, add a test task in a Todoist project and click **Sync Todoist**. Add a second task in Tomato Master and check your Todoist Inbox. Check off both tasks in Tomato Master and verify they are completed in Todoist. Use disposable tasks, since these actions change your account. To test offline recovery, go offline in browser developer tools, add a task, then go online and check that only one copy appears.
+
+Active tasks sync on connection, focus, return to the tab, reconnect and every minute while visible. New main-list tasks sync immediately. Existing local tasks and Side Quests stay local. Ordering and active selection stay on this device. Local deletion hides a linked task until disconnect. A task absent from a complete active snapshot is treated as completed, including when removed remotely. Recurring tasks can reappear. Disconnect removes imported tasks, clears links and pending operations, and keeps local additions. Sync pending work first.
+
+Authorization uses [PKCE](https://developer.todoist.com/api/v1/authorization.md) with S256 and scope `data:read_write`. The one-time verifier and state use sessionStorage. Access tokens stay in memory. When Todoist issues a refresh token, Tomato Master automatically saves it in IndexedDB using AES-256-GCM with a non-extractable Web Crypto key. Each rotation replaces the key and encrypted token together. Web Locks serialize refreshes across tabs. Existing tab sessions with a refresh token migrate automatically.
+
+Close the tab or quit the browser, then open the same URL in the same browser profile. You should see **Synced** without another sign-in. Test **Disconnect** and reopen the page to verify that it stays disconnected. Disconnect removes the local credential and key. Revoke access in Todoist to invalidate grants. Clearing site data, private browsing, expiration, or an app without refresh tokens can require signing in again.
+
+Use a trusted device and origin. Anyone using the same browser profile can reopen the connection. Same-origin scripts (including the YouTube player API when using playlists) can use the stored key to decrypt the token. Encryption offers limited protection at rest and cannot prevent active script injection. Task titles, account IDs, links and queued changes persist in localStorage. Use one editing tab at a time to avoid conflicting local task changes.
+
+For automated tests, stop the dev server, run `npx playwright install chromium`, then `npm run test:unit` and `npm run test:e2e`. The browser suite uses a test client ID and intercepts Todoist requests.

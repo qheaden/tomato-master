@@ -1077,3 +1077,25 @@ body[data-timer-type="long-break"] .ring-progress {
 .theme-option.active {
   background: var(--primary-container);
 }
+
+#todoist:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  color: var(--on-surface-variant);
+}
+
+#todoist button {
+  cursor: pointer;
+  background: var(--surface-variant);
+  color: var(--on-surface);
+  padding: 6px 10px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-sm);
+}
+
+#todoist button:hover { border-color: var(--primary); }
+#td-disconnect { margin-left: auto; }

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="strict-origin" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tomato Master</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14'>🍅</text></svg>" />
@@ -99,6 +100,12 @@
         <span class="material-icons">checklist</span>
         Tasks
       </h2>
+      <div id="todoist" hidden>
+        <button id="td-connect">Connect Todoist</button>
+        <button id="td-refresh" hidden>Sync Todoist</button>
+        <span id="td-status" role="status"></span>
+        <button id="td-disconnect" hidden>Disconnect</button>
+      </div>
       <div class="task-input-row">
         <input
           type="text"
