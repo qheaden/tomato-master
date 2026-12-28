@@ -2,6 +2,7 @@ package com.tomatomaster.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
@@ -12,13 +13,10 @@ class LaunchScreenTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchShowsNativeOfflineLandingScreen() {
+    fun launchShowsNativeReadyTimerAndProgressRing() {
         composeRule.onNodeWithText("TOMATO MASTER").assertIsDisplayed()
-        composeRule.onNodeWithText("Ready when you are")
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(
-            "Your focus timer and lists live right here on your device.",
-        ).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Ready").assertIsDisplayed()
+        composeRule.onNodeWithText("25:00").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Timer progress").performScrollTo().assertExists()
     }
 }

@@ -1,0 +1,135 @@
+package com.tomatomaster.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.tomatomaster.app.timer.CompletionReason
+import com.tomatomaster.app.timer.TimerOutcome
+import com.tomatomaster.app.timer.TimerSnapshot
+import com.tomatomaster.app.timer.TimerStatus
+import com.tomatomaster.app.timer.TimerType
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TimerScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun controlsAreExclusiveAndCountdownRendersFromElapsedDeadline() {
+        var now by mutableLongStateOf(10_000L)
+        var state by mutableStateOf(TimerSnapshot())
+        composeRule.setContent {
+            TimerScreen(
+                snapshot = state,
+                nowElapsedMillis = now,
+                exactAlarmAllowed = true,
+                onStart = { type ->
+                    state = TimerSnapshot(
+                        sessionId = "ui-session",
+                        type = type,
+                        status = TimerStatus.RUNNING,
+                        deadlineElapsedMillis = now + type.durationMillis,
+                    )
+                },
+                onPause = {
+                    state = state.copy(
+                        status = TimerStatus.PAUSED,
+                        remainingMillis = state.remainingAt(now),
+                        deadlineElapsedMillis = null,
+                    )
+                },
+                onResume = {
+                    val left = state.remainingAt(now)
+                    state = state.copy(
+                        status = TimerStatus.RUNNING,
+                        deadlineElapsedMillis = now + left,
+                        remainingMillis = null,
+                    )
+                },
+                onCancel = {
+                    state = TimerSnapshot(
+                        outcome = TimerOutcome(
+                            requireNotNull(state.sessionId),
+                            requireNotNull(state.type),
+                            CompletionReason.CANCELLED,
+                            now,
+                        ),
+                    )
+                },
+                onOpenExactAlarmSettings = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Start Work").performScrollTo().performClick()
+        composeRule.onNodeWithText("Pause").performScrollTo().assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithText("Start Work").fetchSemanticsNodes().isEmpty(),
+        )
+        composeRule.onNodeWithText("25:00").performScrollTo().assertIsDisplayed()
+        val ringProgressBefore = composeRule
+            .onNodeWithContentDescription("Timer progress")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.ProgressBarRangeInfo]
+            .current
+
+        now += 60_000L
+        composeRule.runOnIdle { }
+        composeRule.onNodeWithText("24:00").performScrollTo().assertIsDisplayed()
+        val ringProgressAfter = composeRule
+            .onNodeWithContentDescription("Timer progress")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.ProgressBarRangeInfo]
+            .current
+        assertTrue(ringProgressAfter > ringProgressBefore)
+
+        composeRule.onNodeWithText("Pause").performScrollTo().performClick()
+        composeRule.onNodeWithText("Resume").performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Pause").fetchSemanticsNodes().isEmpty())
+        now += 60_000L
+        composeRule.runOnIdle { }
+        composeRule.onNodeWithText("24:00").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText("Resume").performScrollTo().performClick()
+        composeRule.onNodeWithText("Pause").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performScrollTo().performClick()
+        composeRule.onNodeWithText("Work canceled").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Start Work").performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Pause").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun exactAlarmRequiredMessageAndSettingsActionAreVisibleWithoutStarting() {
+        var settingsOpened = false
+        composeRule.setContent {
+            TimerScreen(
+                snapshot = TimerSnapshot(),
+                nowElapsedMillis = 10_000L,
+                exactAlarmAllowed = false,
+                onStart = {},
+                onPause = {},
+                onResume = {},
+                onCancel = {},
+                onOpenExactAlarmSettings = { settingsOpened = true },
+            )
+        }
+
+        composeRule.onNodeWithText("Exact alarm access is needed to keep a running timer on schedule.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Exact alarm settings").performScrollTo().performClick()
+        composeRule.runOnIdle { assertTrue(settingsOpened) }
+        composeRule.onNodeWithText("Ready").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Start Work").performScrollTo().assertIsDisplayed()
+    }
+}

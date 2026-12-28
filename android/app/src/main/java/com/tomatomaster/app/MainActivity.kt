@@ -1,160 +1,147 @@
 package com.tomatomaster.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.tomatomaster.app.timer.TimerCoordinator
+import com.tomatomaster.app.timer.TimerSnapshot
+import com.tomatomaster.app.timer.TimerType
 
 private val Tomato = Color(0xFFE45A46)
-private val Ink = Color(0xFF292522)
-private val Muted = Color(0xFFAAA39B)
 private val Canvas = Color(0xFF171615)
-private val Card = Color(0xFF242220)
+private val Muted = Color(0xFFAAA39B)
 
 class MainActivity : ComponentActivity() {
+    private lateinit var coordinator: TimerCoordinator
+    private val tickerHandler = Handler(Looper.getMainLooper())
+    private val timerTicker = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            update(coordinator.refresh())
+            tickerHandler.postDelayed(this, 1_000L)
+        }
+    }
+    private var snapshot by mutableStateOf(TimerSnapshot())
+    private var nowElapsedMillis by mutableLongStateOf(0L)
+    private var exactAlarmAllowed by mutableStateOf(false)
+    private var showExactAlarmDialog by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        coordinator = TimerCoordinator(this)
+        refreshState(reconcile = true)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Tomato,
                 background = Canvas,
-                surface = Card,
+                surface = Color(0xFF242220),
                 onPrimary = Color.White,
                 onBackground = Color(0xFFF6F1EB),
                 onSurface = Color(0xFFF6F1EB),
             )) {
-                TomatoMasterScreen()
-            }
-        }
-    }
-}
-
-@Composable
-private fun TomatoMasterScreen() {
-    Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Tomato, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("T", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-                Text(
-                    "TOMATO MASTER",
-                    modifier = Modifier.padding(start = 12.dp),
-                    color = Color(0xFFF6F1EB),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
+                TimerScreen(
+                    snapshot = snapshot,
+                    nowElapsedMillis = nowElapsedMillis,
+                    exactAlarmAllowed = exactAlarmAllowed,
+                    onStart = ::startTimer,
+                    onPause = { update(coordinator.pause()) },
+                    onResume = ::resumeTimer,
+                    onCancel = { update(coordinator.cancel()) },
+                    onOpenExactAlarmSettings = ::openExactAlarmSettings,
                 )
-                Spacer(Modifier.weight(1f))
-                Text("OFFLINE", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
-            }
-
-            Spacer(Modifier.height(32.dp))
-            Text("A little focus\ngoes a long way.", color = Color(0xFFF6F1EB),
-                fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Make room for what matters, one session at a time.",
-                color = Muted,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(36.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Card, RoundedCornerShape(24.dp))
-                    .padding(vertical = 30.dp, horizontal = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(104.dp)
-                            .background(Color(0xFF322522), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("🍅", fontSize = 42.sp)
-                    }
-                    Spacer(Modifier.height(22.dp))
-                    Text("Ready when you are", color = Color(0xFFF6F1EB),
-                        fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(7.dp))
-                    Text("Your focus timer and lists live right here on your device.",
-                        color = Muted, fontSize = 13.sp, lineHeight = 19.sp,
-                        textAlign = TextAlign.Center)
+                if (showExactAlarmDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showExactAlarmDialog = false },
+                        title = { Text("Allow exact alarms") },
+                        text = {
+                            Text(
+                                "Tomato Master needs exact-alarm access to wake your device " +
+                                    "near the end of a timer, including during Doze. Your timer " +
+                                    "has not started or resumed.",
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showExactAlarmDialog = false
+                                openExactAlarmSettings()
+                            }) { Text("Open Settings") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showExactAlarmDialog = false }) {
+                                Text("Not now")
+                            }
+                        },
+                    )
                 }
-            }
 
-            Spacer(Modifier.height(28.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                FeatureLabel(title = "FOCUS", detail = "Work sessions")
-                FeatureLabel(title = "RESET", detail = "Mindful breaks")
-                FeatureLabel(title = "GROW", detail = "Small steps")
             }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                "A calmer way to get things done.",
-                modifier = Modifier.padding(bottom = 8.dp),
-                color = Muted,
-                fontSize = 12.sp,
-            )
         }
     }
-}
 
-@Composable
-private fun FeatureLabel(title: String, detail: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, color = Tomato, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp)
-        Spacer(Modifier.height(5.dp))
-        Text(detail, color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+    override fun onResume() {
+        super.onResume()
+        if (::coordinator.isInitialized) {
+            refreshState(reconcile = true)
+            tickerHandler.removeCallbacks(timerTicker)
+            tickerHandler.postDelayed(timerTicker, 1_000L)
+        }
+    }
+
+    override fun onPause() {
+        tickerHandler.removeCallbacks(timerTicker)
+        super.onPause()
+    }
+
+    private fun refreshState(reconcile: Boolean) {
+        if (!::coordinator.isInitialized) return
+        exactAlarmAllowed = coordinator.canScheduleExactAlarms()
+        update(if (reconcile) coordinator.reconcile() else coordinator.refresh())
+    }
+
+    private fun update(next: TimerSnapshot) {
+        snapshot = next
+        nowElapsedMillis = SystemClock.elapsedRealtime()
+    }
+
+    private fun startTimer(type: TimerType) {
+        exactAlarmAllowed = coordinator.canScheduleExactAlarms()
+        when (coordinator.start(type)) {
+            TimerCoordinator.StartResult.STARTED -> update(coordinator.snapshot())
+            TimerCoordinator.StartResult.NEEDS_EXACT_ALARM -> showExactAlarmDialog = true
+            TimerCoordinator.StartResult.ALREADY_ACTIVE -> update(coordinator.snapshot())
+        }
+    }
+
+    private fun resumeTimer() {
+        exactAlarmAllowed = coordinator.canScheduleExactAlarms()
+        when (coordinator.resume()) {
+            TimerCoordinator.StartResult.STARTED -> update(coordinator.snapshot())
+            TimerCoordinator.StartResult.NEEDS_EXACT_ALARM -> showExactAlarmDialog = true
+            TimerCoordinator.StartResult.ALREADY_ACTIVE -> update(coordinator.snapshot())
+        }
+    }
+
+    private fun openExactAlarmSettings() {
+        startActivity(
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                .setData(Uri.parse("package:$packageName")),
+        )
     }
 }
+

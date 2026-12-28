@@ -1,0 +1,248 @@
+package com.tomatomaster.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tomatomaster.app.timer.CompletionReason
+import com.tomatomaster.app.timer.TimerOutcome
+import com.tomatomaster.app.timer.TimerSnapshot
+import com.tomatomaster.app.timer.TimerStatus
+import com.tomatomaster.app.timer.TimerType
+
+private val Tomato = Color(0xFFE45A46)
+private val Muted = Color(0xFFAAA39B)
+private val Card = Color(0xFF242220)
+
+@Composable
+fun TimerScreen(
+    snapshot: TimerSnapshot,
+    nowElapsedMillis: Long,
+    exactAlarmAllowed: Boolean,
+    onStart: (TimerType) -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
+) {
+    val type = snapshot.type ?: TimerType.WORK
+    val remaining = snapshot.remainingAt(nowElapsedMillis)
+    val progress = when (snapshot.status) {
+        TimerStatus.IDLE -> if (snapshot.outcome?.reason == CompletionReason.EXPIRED) 1f else 0f
+        else -> (1f - remaining.toFloat() / type.durationMillis).coerceIn(0f, 1f)
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(Tomato, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("T", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+                Text(
+                    "TOMATO MASTER",
+                    modifier = Modifier.padding(start = 12.dp),
+                    color = Color(0xFFF6F1EB),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                )
+                Spacer(Modifier.weight(1f))
+                Text("OFFLINE", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                when (snapshot.status) {
+                    TimerStatus.IDLE -> snapshot.outcome?.let(::outcomeLabel) ?: "Ready"
+                    TimerStatus.RUNNING -> "${type.label} session"
+                    TimerStatus.PAUSED -> "${type.label} paused"
+                },
+                color = Muted,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Canvas(
+                    modifier = Modifier
+                        .size(218.dp)
+                        .semantics {
+                            contentDescription = "Timer progress"
+                            progressBarRangeInfo =
+                                androidx.compose.ui.semantics.ProgressBarRangeInfo(progress, 0f..1f)
+                        },
+                ) {
+                    drawArc(
+                        color = Color(0xFF393431),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        color = Tomato,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        formatRemaining(remaining, snapshot.status, snapshot.outcome?.reason),
+                        color = Color(0xFFF6F1EB),
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                    )
+                    Text(type.label, color = Muted, fontSize = 14.sp)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            when (snapshot.status) {
+                TimerStatus.IDLE -> {
+                    Button(
+                        onClick = { onStart(TimerType.WORK) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Start Work") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { onStart(TimerType.SHORT_BREAK) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Short Break") }
+                        OutlinedButton(
+                            onClick = { onStart(TimerType.LONG_BREAK) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Long Break") }
+                    }
+                }
+                TimerStatus.RUNNING -> {
+                    Button(onClick = onPause, modifier = Modifier.fillMaxWidth()) {
+                        Text("Pause")
+                    }
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                        Text("Cancel")
+                    }
+                }
+                TimerStatus.PAUSED -> {
+                    Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) {
+                        Text("Resume")
+                    }
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                        Text("Cancel")
+                    }
+                }
+            }
+            if (snapshot.status == TimerStatus.IDLE) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Choose one session. Your timer and its state stay on this device.",
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Muted,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (!exactAlarmAllowed) {
+                Spacer(Modifier.height(20.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Card, RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "Exact alarm access is needed to keep a running timer on schedule.",
+                        color = Color(0xFFF6F1EB),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButtonLabel(onClick = onOpenExactAlarmSettings)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "A calmer way to get things done.",
+                color = Muted,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TextButtonLabel(onClick: () -> Unit) {
+    androidx.compose.material3.TextButton(onClick = onClick) {
+        Text("Exact alarm settings")
+    }
+}
+
+private fun formatRemaining(
+    millis: Long,
+    status: TimerStatus,
+    outcome: CompletionReason?,
+): String {
+    val totalSeconds = if (status == TimerStatus.IDLE) {
+        if (outcome == CompletionReason.EXPIRED) 0L else TimerType.WORK.durationMillis / 1_000L
+    } else {
+        (millis + 999L) / 1_000L
+    }
+    return "%02d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
+}
+
+private fun outcomeLabel(outcome: TimerOutcome): String =
+    when (outcome.reason) {
+        CompletionReason.EXPIRED -> "${outcome.type.label} complete"
+        CompletionReason.CANCELLED -> "${outcome.type.label} canceled"
+        CompletionReason.INTERRUPTED -> "Timer interrupted"
+    }
