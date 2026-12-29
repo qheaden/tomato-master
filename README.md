@@ -44,6 +44,119 @@ npm run serve
 
 Then open the preview URL shown by Vite in your browser.
 
+## Android
+
+The native Android project is in `android/`. It is separate from the web app;
+the web build and Playwright coverage remain available as described below.
+
+### Prerequisites
+
+- Android Studio with the Android SDK, platform-tools, and command-line tools.
+- JDK 17. Android Studio's bundled JBR is suitable; for a terminal build,
+  `JAVA_HOME` and `java` on `PATH` must point to JDK 17.
+- Install Android SDK Platform **37.2** (API 37 extension level 2), required by
+  `compileSdk`. Install the Android SDK Platform-Tools for `adb`; devices must
+  run API 33 or newer to install this app. The Android Gradle Plugin is pinned
+  in `android/build.gradle.kts`; use the checked-in Gradle wrapper rather than
+  installing Gradle separately.
+
+The application ID is `com.phaseshiftsoftware.tomatomaster`. Its minimum
+installable Android version is API 33 (Android 13); it targets API 37.
+
+### Build, install, and test
+
+From the repository root, build the debug APK and run Android lint and JVM unit
+tests:
+
+```bash
+cd android
+./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+```
+
+The APK is `android/app/build/outputs/apk/debug/app-debug.apk` (relative to the
+repository root). To install and launch on one explicitly selected, authorized
+device, first inspect `adb devices -l`, set `ANDROID_SERIAL` to that device's
+serial, then run:
+
+```bash
+adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s "$ANDROID_SERIAL" shell am start -n com.phaseshiftsoftware.tomatomaster/com.tomatomaster.app.MainActivity
+```
+
+Compose instrumentation tests require a connected Android device or emulator;
+UI Automator can be used for system UI flows where appropriate. To select
+exactly one device, inspect `adb devices -l`, set `ANDROID_SERIAL` to its
+serial, and run from `android/`:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.injected.device.serial="$ANDROID_SERIAL"
+```
+
+Run the complete Android release-candidate checks on a connected device from
+`android/`:
+
+```bash
+./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :app:connectedDebugAndroidTest \
+  -Pandroid.injected.device.serial="$ANDROID_SERIAL"
+```
+
+The JVM tests cover application logic with controllable state; instrumentation
+tests exercise Compose UI and relevant Android behavior. They are not a
+substitute for letting production-length timers expire on a device.
+
+### Exact alarms and notifications
+
+For reliable timer expiry, enable **Alarms & reminders** (exact-alarm access)
+for Tomato Master in Android Settings, usually **Settings → Apps → Tomato
+Master → Alarms & reminders**. The app explains this requirement if access is
+missing and offers the system access screen. Android 13 and later also require
+runtime notification permission: allow notifications when Tomato Master asks,
+or enable them under **Settings → Apps → Tomato Master → Notifications**.
+The notification channel must also remain enabled and alerting for visible
+completion notifications. Denying notification permission does not disable the
+timer, but Android settings and alarm-volume/Do Not Disturb policy affect how
+alerts are presented.
+
+The documented production durations are 25 minutes (Work), 5 minutes (Short
+Break), and 15 minutes (Long Break). Automated tests should use their
+controllable clock or test-only short durations; do not shorten production
+durations to claim real-device release verification.
+
+For physical-device timing checks:
+
+1. Inspect `adb devices -l` and confirm the authorized API 33 Samsung
+   `SM_A136U`; set `ANDROID_SERIAL` to that exact serial. Before changing
+   anything, record exact-alarm access, notification permission/channel state,
+   screen timeout, ringer mode and volumes, Do Not Disturb, and automatic
+   date/time. Enable exact alarms and notifications for this check.
+2. Start a production Short Break and record its displayed/system alarm
+   deadline. Send the app to Home, turn the screen off, and observe the sound
+   and notification without waking the screen. Afterward, wake the device,
+   record the actual alert time, and tap the notification to check the matching
+   expired session.
+3. Start another production Short Break. With the screen off, force idle only
+   on this selected device:
+
+   ```bash
+   adb -s "$ANDROID_SERIAL" shell dumpsys deviceidle force-idle light
+   adb -s "$ANDROID_SERIAL" shell dumpsys deviceidle force-idle deep
+   adb -s "$ANDROID_SERIAL" shell dumpsys deviceidle get deep # require IDLE
+   adb -s "$ANDROID_SERIAL" shell am kill com.phaseshiftsoftware.tomatomaster
+   ```
+
+   Record its deadline and observe whether the single alert arrives near it
+   before waking the screen. Relaunch and verify the same session's expired
+   outcome. Leave forced idle with
+   `adb -s "$ANDROID_SERIAL" shell dumpsys deviceidle unforce`, then repeat the
+   production Short Break / force-idle / ordinary-process-kill check once more.
+   Do not use Android Settings **Force stop**; it is a different condition and
+   is outside the delivery guarantee.
+4. Verify separately that paused and canceled sessions stay silent past their
+   former deadlines. Restore forced-idle and every device setting changed for
+   the checks, and record expected and actual timing plus sound/notification
+   evidence. Do not use an unselected device or emulator for these checks.
+
 ## Container image
 
 The [Container image workflow](.github/workflows/container.yml) builds the existing
