@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 import controlBlockNewline from './eslint-rules/control-block-newline.mjs';
 
 export default [
-  { ignores: ['dist/**', 'playwright-report/**', 'test-results/**'] },
+  { ignores: ['dist/**', 'playwright-report/**', 'test-results/**', 'android/app/build/reports/**'] },
   {
     files: ['**/*.{js,mjs,cjs,ts}'],
     languageOptions: {
