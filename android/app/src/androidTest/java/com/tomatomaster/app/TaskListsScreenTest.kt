@@ -8,10 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,6 +44,44 @@ import org.junit.Test
 
 class TaskListsScreenTest {
     @get:Rule val composeRule = createComposeRule()
+
+    @Test
+    fun typedNamesHaveReadableContrastInDarkMode() {
+        lateinit var focusManager: FocusManager
+        composeRule.setContent {
+            focusManager = LocalFocusManager.current
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    TaskListsScreen(
+                        TaskListState(), TaskListState(), true,
+                        onAdd = { _, _ -> },
+                        onActivate = { _, _ -> },
+                        onComplete = { _, _ -> },
+                        onDelete = { _, _ -> },
+                        onMoveBefore = { _, _, _ -> },
+                        onMoveToEnd = { _, _ -> },
+                    )
+                }
+            }
+        }
+
+        val unreadableFields = listOf("New task", "New side quest").filter { label ->
+            val field = composeRule.onNodeWithContentDescription(label).performScrollTo()
+            field.performTextInput("Read this")
+            field.assertTextEquals("Read this")
+            composeRule.runOnIdle { focusManager.clearFocus() }
+
+            val pixels = field.captureToImage().toPixelMap()
+            // The top center is field background; clearing focus keeps the caret out of the image.
+            val background = pixels[pixels.width / 2, 0].luminance()
+            (0 until pixels.height).none { y ->
+                (0 until pixels.width).any { x ->
+                    (pixels[x, y].luminance() + 0.05f) / (background + 0.05f) >= 4.5f
+                }
+            }
+        }
+        assertTrue("Typed text lacks contrast in: $unreadableFields", unreadableFields.isEmpty())
+    }
 
     @Test
     fun bothListsRenderBannersSupportEditingAndExposeAccessibleControls() {

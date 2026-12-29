@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -100,6 +101,8 @@ private fun TaskListCard(
                     onValueChange = { input.value = it.take(200) },
                     enabled = enabled,
                     singleLine = true,
+                    // The input background stays dark in both themes.
+                    textStyle = TextStyle(color = Color(0xFFF6F1EB)),
                     modifier = Modifier.weight(1f).background(Color(0xFF171615), RoundedCornerShape(8.dp)).padding(12.dp)
                         .semantics { contentDescription = if (kind == TaskListKind.TASKS) "New task" else "New side quest" },
                     decorationBox = { inner -> if (input.value.isEmpty()) Text(if (kind == TaskListKind.TASKS) "New task" else "New side quest", color = Color(0xFFAAA39B)); inner() },
