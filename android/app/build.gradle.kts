@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.tomatomaster.app"
+        applicationId = "com.phaseshiftsoftware.tomatomaster"
         minSdk = 33
         targetSdk = 37
         versionCode = 1

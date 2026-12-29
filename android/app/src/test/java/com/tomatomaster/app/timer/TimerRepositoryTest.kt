@@ -85,6 +85,23 @@ class TimerRepositoryTest {
     }
 
     @Test
+    fun alertClaimOccursOnceForNaturalExpiryAndNeverForManualCancellation() {
+        val fixture = Fixture()
+        fixture.repository.start(TimerType.WORK)
+        val running = fixture.repository.snapshot()
+        fixture.clock.now = requireNotNull(running.deadlineElapsedMillis)
+        assertEquals(CompletionReason.EXPIRED, fixture.repository.snapshot().outcome?.reason)
+        assertEquals(TimerType.WORK, fixture.repository.claimPendingExpiredAlert()?.type)
+        assertNull(fixture.repository.claimPendingExpiredAlert())
+        assertTrue(fixture.newRepository().snapshot().outcome?.alertDelivered == true)
+
+        val canceledFixture = Fixture()
+        canceledFixture.repository.start(TimerType.SHORT_BREAK)
+        canceledFixture.repository.cancel()
+        assertNull(canceledFixture.repository.claimPendingExpiredAlert())
+    }
+
+    @Test
     fun pauseOrCancelAtDeadlineWinsAsNaturalExpiryRatherThanManualOutcome() {
         val pauseFixture = Fixture()
         pauseFixture.repository.start(TimerType.LONG_BREAK)

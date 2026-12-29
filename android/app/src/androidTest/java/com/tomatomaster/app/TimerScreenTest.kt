@@ -17,6 +17,7 @@ import com.tomatomaster.app.timer.TimerOutcome
 import com.tomatomaster.app.timer.TimerSnapshot
 import com.tomatomaster.app.timer.TimerStatus
 import com.tomatomaster.app.timer.TimerType
+import com.tomatomaster.app.timer.TimerAlertMessage
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +69,7 @@ class TimerScreenTest {
                     )
                 },
                 onOpenExactAlarmSettings = {},
+                onTestNotifications = {},
             )
         }
 
@@ -109,6 +111,41 @@ class TimerScreenTest {
     }
 
     @Test
+    fun testNotificationsDoesNotChangeTimerOrPendingWorkOutcome() {
+        val state = TimerSnapshot(
+            outcome = TimerOutcome("session", TimerType.WORK, CompletionReason.EXPIRED, 42L),
+        )
+        var testRequested = false
+        composeRule.setContent {
+            TimerScreen(
+                snapshot = state,
+                nowElapsedMillis = 50L,
+                exactAlarmAllowed = true,
+                onStart = {},
+                onPause = {},
+                onResume = {},
+                onCancel = {},
+                onOpenExactAlarmSettings = {},
+                onTestNotifications = { testRequested = true },
+            )
+        }
+        composeRule.onNodeWithText("Test Notifications").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertTrue(testRequested)
+            assertTrue(state.outcome?.reason == CompletionReason.EXPIRED)
+            assertTrue(state.outcome?.alertDelivered == false)
+            assertTrue(state.outcome?.type == TimerType.WORK)
+        }
+    }
+
+    @Test
+    fun expiryMessagesIdentifyEverySessionType() {
+        assertTrue(TimerAlertMessage.forType(TimerType.WORK).contains("Work"))
+        assertTrue(TimerAlertMessage.forType(TimerType.SHORT_BREAK).contains("Short break"))
+        assertTrue(TimerAlertMessage.forType(TimerType.LONG_BREAK).contains("Long break"))
+    }
+
+    @Test
     fun exactAlarmRequiredMessageAndSettingsActionAreVisibleWithoutStarting() {
         var settingsOpened = false
         composeRule.setContent {
@@ -121,6 +158,7 @@ class TimerScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = { settingsOpened = true },
+                onTestNotifications = {},
             )
         }
 

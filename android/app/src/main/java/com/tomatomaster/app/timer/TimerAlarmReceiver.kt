@@ -12,6 +12,9 @@ class TimerAlarmReceiver : BroadcastReceiver() {
         if (!intent.hasExtra(TimerCoordinator.EXTRA_DEADLINE)) return
         val deadline = intent.getLongExtra(TimerCoordinator.EXTRA_DEADLINE, Long.MIN_VALUE)
         val accepted = TimerCoordinator(context).onAlarm(sessionId, deadline)
+        // The deadline may have been reconciled by another app process (or won a
+        // pause/cancel race). Claim only a persisted natural-expiry outcome.
+        TimerCoordinator(context).claimExpiredAlert()?.let { TimerAlerts(context).deliver(it) }
         Log.i(
             TAG,
             "Timer alarm accepted=$accepted session=$sessionId deadlineElapsed=$deadline",

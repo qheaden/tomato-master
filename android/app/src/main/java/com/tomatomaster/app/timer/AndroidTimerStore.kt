@@ -33,6 +33,7 @@ class SharedPreferencesTimerStore(context: Context) : TimerStore {
                 put("type", outcome.type.name)
                 put("reason", outcome.reason.name)
                 put("finishedAtElapsedMillis", outcome.finishedAtElapsedMillis)
+                put("alertDelivered", outcome.alertDelivered)
             })
         }
     }
@@ -45,6 +46,7 @@ class SharedPreferencesTimerStore(context: Context) : TimerStore {
                 type = TimerType.valueOf(it.getString("type")),
                 reason = CompletionReason.valueOf(it.getString("reason")),
                 finishedAtElapsedMillis = it.getLong("finishedAtElapsedMillis"),
+                alertDelivered = it.optBoolean("alertDelivered", false),
             )
         }
         return TimerSnapshot(

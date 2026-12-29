@@ -1,6 +1,9 @@
 package com.tomatomaster.app
 
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -22,6 +25,7 @@ import androidx.compose.material3.TextButton
 import com.tomatomaster.app.timer.TimerCoordinator
 import com.tomatomaster.app.timer.TimerSnapshot
 import com.tomatomaster.app.timer.TimerType
+import com.tomatomaster.app.timer.TimerAlerts
 
 private val Tomato = Color(0xFFE45A46)
 private val Canvas = Color(0xFF171615)
@@ -41,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var nowElapsedMillis by mutableLongStateOf(0L)
     private var exactAlarmAllowed by mutableStateOf(false)
     private var showExactAlarmDialog by mutableStateOf(false)
+    private var testNotificationsAfterPermission by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     onResume = ::resumeTimer,
                     onCancel = { update(coordinator.cancel()) },
                     onOpenExactAlarmSettings = ::openExactAlarmSettings,
+                    onTestNotifications = ::testNotifications,
                 )
                 if (showExactAlarmDialog) {
                     AlertDialog(
@@ -103,6 +109,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        refreshState(reconcile = true)
+    }
+
     override fun onPause() {
         tickerHandler.removeCallbacks(timerTicker)
         super.onPause()
@@ -112,6 +124,7 @@ class MainActivity : ComponentActivity() {
         if (!::coordinator.isInitialized) return
         exactAlarmAllowed = coordinator.canScheduleExactAlarms()
         update(if (reconcile) coordinator.reconcile() else coordinator.refresh())
+        deliverPendingExpiredAlert()
     }
 
     private fun update(next: TimerSnapshot) {
@@ -120,12 +133,51 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startTimer(type: TimerType) {
+        requestNotificationPermissionInContext()
         exactAlarmAllowed = coordinator.canScheduleExactAlarms()
         when (coordinator.start(type)) {
             TimerCoordinator.StartResult.STARTED -> update(coordinator.snapshot())
             TimerCoordinator.StartResult.NEEDS_EXACT_ALARM -> showExactAlarmDialog = true
             TimerCoordinator.StartResult.ALREADY_ACTIVE -> update(coordinator.snapshot())
         }
+    }
+
+    private fun testNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            testNotificationsAfterPermission = true
+            requestNotificationPermissionInContext()
+            return
+        }
+        TimerAlerts(this).test()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS && testNotificationsAfterPermission) {
+            testNotificationsAfterPermission = false
+            TimerAlerts(this).test()
+        }
+    }
+
+    private fun requestNotificationPermissionInContext() {
+        TimerAlerts(this).ensureChannel()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
+    }
+
+    private fun deliverPendingExpiredAlert() {
+        coordinator.claimExpiredAlert()?.let { TimerAlerts(this).deliver(it) }
     }
 
     private fun resumeTimer() {
@@ -142,6 +194,10 @@ class MainActivity : ComponentActivity() {
             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                 .setData(Uri.parse("package:$packageName")),
         )
+    }
+
+    private companion object {
+        const val REQUEST_NOTIFICATIONS = 701
     }
 }
 

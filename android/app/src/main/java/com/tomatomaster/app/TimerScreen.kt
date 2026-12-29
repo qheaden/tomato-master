@@ -54,6 +54,7 @@ fun TimerScreen(
     onResume: () -> Unit,
     onCancel: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
+    onTestNotifications: () -> Unit,
 ) {
     val type = snapshot.type ?: TimerType.WORK
     val remaining = snapshot.remainingAt(nowElapsedMillis)
@@ -94,6 +95,9 @@ fun TimerScreen(
                 Text("OFFLINE", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(20.dp))
+            OutlinedButton(onClick = onTestNotifications, modifier = Modifier.fillMaxWidth()) {
+                Text("Test Notifications")
+            }
             Text(
                 when (snapshot.status) {
                     TimerStatus.IDLE -> snapshot.outcome?.let(::outcomeLabel) ?: "Ready"

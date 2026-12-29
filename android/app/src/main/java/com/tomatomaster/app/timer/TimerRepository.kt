@@ -17,6 +17,7 @@ data class TimerOutcome(
     val type: TimerType,
     val reason: CompletionReason,
     val finishedAtElapsedMillis: Long,
+    val alertDelivered: Boolean = false,
 )
 
 data class TimerSnapshot(
@@ -135,6 +136,15 @@ class TimerRepository(
         }
         finish(CompletionReason.EXPIRED, clock.elapsedRealtime())
         return true
+    }
+
+    @Synchronized
+    fun claimPendingExpiredAlert(): TimerOutcome? {
+        val outcome = state.outcome ?: return null
+        if (outcome.reason != CompletionReason.EXPIRED || outcome.alertDelivered) return null
+        state = state.copy(outcome = outcome.copy(alertDelivered = true))
+        persist()
+        return outcome
     }
 
     /**

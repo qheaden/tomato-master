@@ -90,6 +90,8 @@ class TimerCoordinator(context: Context) {
         return completed
     }
 
+    fun claimExpiredAlert(): TimerOutcome? = repository.claimPendingExpiredAlert()
+
     private fun synchronizeAlarm(state: TimerSnapshot) {
         val knownSession = state.sessionId ?: state.outcome?.sessionId
         if (knownSession != null) cancelAlarm(knownSession)
@@ -158,7 +160,7 @@ class TimerCoordinator(context: Context) {
         Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
     companion object {
-        const val ACTION_TIMER_ALARM = "com.tomatomaster.app.action.TIMER_ALARM"
+        const val ACTION_TIMER_ALARM = "com.phaseshiftsoftware.tomatomaster.action.TIMER_ALARM"
         const val EXTRA_SESSION_ID = "session_id"
         const val EXTRA_DEADLINE = "deadline_elapsed_millis"
     }
