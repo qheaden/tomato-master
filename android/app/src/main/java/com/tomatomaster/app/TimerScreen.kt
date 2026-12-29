@@ -39,6 +39,8 @@ import com.tomatomaster.app.timer.TimerOutcome
 import com.tomatomaster.app.timer.TimerSnapshot
 import com.tomatomaster.app.timer.TimerStatus
 import com.tomatomaster.app.timer.TimerType
+import com.tomatomaster.app.tasks.TaskListKind
+import com.tomatomaster.app.tasks.TaskListState
 
 private val Tomato = Color(0xFFE45A46)
 private val Muted = Color(0xFFAAA39B)
@@ -55,6 +57,14 @@ fun TimerScreen(
     onCancel: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onTestNotifications: () -> Unit,
+    tasks: TaskListState = TaskListState(),
+    sideQuests: TaskListState = TaskListState(),
+    onTaskAdd: (TaskListKind, String) -> Unit = { _, _ -> },
+    onTaskActivate: (TaskListKind, Long) -> Unit = { _, _ -> },
+    onTaskComplete: (TaskListKind, Long) -> Unit = { _, _ -> },
+    onTaskDelete: (TaskListKind, Long) -> Unit = { _, _ -> },
+    onTaskMoveBefore: (TaskListKind, Long, Long) -> Unit = { _, _, _ -> },
+    onTaskMoveToEnd: (TaskListKind, Long) -> Unit = { _, _ -> },
 ) {
     val type = snapshot.type ?: TimerType.WORK
     val remaining = snapshot.remainingAt(nowElapsedMillis)
@@ -219,6 +229,18 @@ fun TimerScreen(
                 "A calmer way to get things done.",
                 color = Muted,
                 fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(20.dp))
+            TaskListsScreen(
+                tasks = tasks,
+                sideQuests = sideQuests,
+                sideQuestsEnabled = snapshot.status != TimerStatus.RUNNING || snapshot.type != TimerType.WORK,
+                onAdd = onTaskAdd,
+                onActivate = onTaskActivate,
+                onComplete = onTaskComplete,
+                onDelete = onTaskDelete,
+                onMoveBefore = onTaskMoveBefore,
+                onMoveToEnd = onTaskMoveToEnd,
             )
         }
     }

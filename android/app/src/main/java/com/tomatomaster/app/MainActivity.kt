@@ -26,6 +26,9 @@ import com.tomatomaster.app.timer.TimerCoordinator
 import com.tomatomaster.app.timer.TimerSnapshot
 import com.tomatomaster.app.timer.TimerType
 import com.tomatomaster.app.timer.TimerAlerts
+import com.tomatomaster.app.tasks.TaskListsRepository
+import com.tomatomaster.app.tasks.TaskListKind
+import com.tomatomaster.app.tasks.TaskListState
 
 private val Tomato = Color(0xFFE45A46)
 private val Canvas = Color(0xFF171615)
@@ -33,6 +36,7 @@ private val Muted = Color(0xFFAAA39B)
 
 class MainActivity : ComponentActivity() {
     private lateinit var coordinator: TimerCoordinator
+    private lateinit var taskLists: TaskListsRepository
     private val tickerHandler = Handler(Looper.getMainLooper())
     private val timerTicker = object : Runnable {
         override fun run() {
@@ -46,10 +50,14 @@ class MainActivity : ComponentActivity() {
     private var exactAlarmAllowed by mutableStateOf(false)
     private var showExactAlarmDialog by mutableStateOf(false)
     private var testNotificationsAfterPermission by mutableStateOf(false)
+    private var taskState by mutableStateOf(TaskListState())
+    private var sideQuestState by mutableStateOf(TaskListState())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         coordinator = TimerCoordinator(this)
+        taskLists = TaskListsRepository(this)
+        refreshTasks()
         refreshState(reconcile = true)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -70,6 +78,14 @@ class MainActivity : ComponentActivity() {
                     onCancel = { update(coordinator.cancel()) },
                     onOpenExactAlarmSettings = ::openExactAlarmSettings,
                     onTestNotifications = ::testNotifications,
+                    tasks = taskState,
+                    sideQuests = sideQuestState,
+                    onTaskAdd = { kind, text -> if (taskLists.add(kind, text)) refreshTasks() },
+                    onTaskActivate = { kind, id -> if (taskLists.activate(kind, id)) refreshTasks() },
+                    onTaskComplete = { kind, id -> if (taskLists.complete(kind, id)) refreshTasks() },
+                    onTaskDelete = { kind, id -> if (taskLists.delete(kind, id)) refreshTasks() },
+                    onTaskMoveBefore = { kind, id, before -> if (taskLists.moveBefore(kind, id, before)) refreshTasks() },
+                    onTaskMoveToEnd = { kind, id -> if (taskLists.moveToEnd(kind, id)) refreshTasks() },
                 )
                 if (showExactAlarmDialog) {
                     AlertDialog(
@@ -130,6 +146,11 @@ class MainActivity : ComponentActivity() {
     private fun update(next: TimerSnapshot) {
         snapshot = next
         nowElapsedMillis = SystemClock.elapsedRealtime()
+    }
+
+    private fun refreshTasks() {
+        taskState = taskLists.state(TaskListKind.TASKS)
+        sideQuestState = taskLists.state(TaskListKind.SIDE_QUESTS)
     }
 
     private fun startTimer(type: TimerType) {
