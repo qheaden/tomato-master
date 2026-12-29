@@ -105,6 +105,27 @@ The JVM tests cover application logic with controllable state; instrumentation
 tests exercise Compose UI and relevant Android behavior. They are not a
 substitute for letting production-length timers expire on a device.
 
+### Publish a signed APK
+
+The [Android release workflow](.github/workflows/android-release.yml) runs on
+pushes to `main` that change files under `android/`. It runs the Android JVM
+tests, builds and verifies a signed release APK, and attaches
+`tomato-master.apk` to the GitHub Release tagged `android-<run number>`.
+
+For a first release, install a JDK and the GitHub CLI, authenticate with
+`gh auth login` if needed, and run from the repository root:
+
+```bash
+bash scripts/setup-android-signing.sh qheaden/tomato-master
+```
+
+The script prompts for a keystore password, saves the new keystore at
+`~/.local/share/tomato-master/release.p12`, and sets all four GitHub Actions
+secrets. Use the destination repository's `OWNER/REPO` if publishing to a fork.
+If an upload fails, rerun the script with the same password to reuse the local
+keystore. Keep a secure backup of the keystore and password: Android updates
+must continue to use the original signing key.
+
 ### Exact alarms and notifications
 
 For reliable timer expiry, enable **Alarms & reminders** (exact-alarm access)
