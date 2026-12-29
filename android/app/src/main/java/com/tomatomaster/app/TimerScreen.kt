@@ -21,6 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +44,8 @@ import com.tomatomaster.app.timer.TimerStatus
 import com.tomatomaster.app.timer.TimerType
 import com.tomatomaster.app.tasks.TaskListKind
 import com.tomatomaster.app.tasks.TaskListState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 
 private val Tomato = Color(0xFFE45A46)
 private val Muted = Color(0xFFAAA39B)
@@ -48,6 +53,7 @@ private val Card = Color(0xFF242220)
 
 @Composable
 fun TimerScreen(
+    modifier: Modifier = Modifier,
     snapshot: TimerSnapshot,
     nowElapsedMillis: Long,
     exactAlarmAllowed: Boolean,
@@ -65,7 +71,16 @@ fun TimerScreen(
     onTaskDelete: (TaskListKind, Long) -> Unit = { _, _ -> },
     onTaskMoveBefore: (TaskListKind, Long, Long) -> Unit = { _, _, _ -> },
     onTaskMoveToEnd: (TaskListKind, Long) -> Unit = { _, _ -> },
+    savedNote: SavedNote? = null,
+    onDismissNoteBanner: () -> Unit = {},
+    themeChoice: ThemeChoice = ThemeChoice.SYSTEM,
+    onThemeChoice: (ThemeChoice) -> Unit = {},
+    pendingPromptTitle: String? = null,
+    onSaveNote: (String) -> Unit = {},
+    onSkipNote: () -> Unit = {},
+    onDismissNotePrompt: () -> Unit = {},
 ) {
+    val noteDraft = remember(pendingPromptTitle) { mutableStateOf("") }
     val type = snapshot.type ?: TimerType.WORK
     val remaining = snapshot.remainingAt(nowElapsedMillis)
     val progress = when (snapshot.status) {
@@ -73,7 +88,7 @@ fun TimerScreen(
         else -> (1f - remaining.toFloat() / type.durationMillis).coerceIn(0f, 1f)
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -96,7 +111,7 @@ fun TimerScreen(
                 Text(
                     "TOMATO MASTER",
                     modifier = Modifier.padding(start = 12.dp),
-                    color = Color(0xFFF6F1EB),
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp,
@@ -147,7 +162,7 @@ fun TimerScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         formatRemaining(remaining, snapshot.status, snapshot.outcome?.reason),
-                        color = Color(0xFFF6F1EB),
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 44.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.sp,
@@ -204,18 +219,40 @@ fun TimerScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+            if (savedNote != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Context note", color = Muted, fontSize = 12.sp)
+                        Text(savedNote.text, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                    }
+                    TextButton(onClick = onDismissNoteBanner) { Text("Dismiss") }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Appearance", color = Muted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ThemeChoice.entries.forEach { choice ->
+                    val label = choice.name.lowercase().replaceFirstChar(Char::uppercase)
+                    if (themeChoice == choice) Button(onClick = { onThemeChoice(choice) }) {
+                        Text(label)
+                    } else OutlinedButton(onClick = { onThemeChoice(choice) }) { Text(label) }
+                }
+            }
             if (!exactAlarmAllowed) {
                 Spacer(Modifier.height(20.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Card, RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                         .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         "Exact alarm access is needed to keep a running timer on schedule.",
-                        color = Color(0xFFF6F1EB),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         textAlign = TextAlign.Center,
@@ -242,6 +279,27 @@ fun TimerScreen(
                 onMoveBefore = onTaskMoveBefore,
                 onMoveToEnd = onTaskMoveToEnd,
             )
+            if (pendingPromptTitle != null) {
+                AlertDialog(
+                    onDismissRequest = onDismissNotePrompt,
+                    title = { Text(pendingPromptTitle) },
+                    text = {
+                        OutlinedTextField(
+                            value = noteDraft.value,
+                            onValueChange = { noteDraft.value = it.take(500) },
+                            label = { Text("What was on your mind?") },
+                            supportingText = { Text("${noteDraft.value.length}/500") },
+                            minLines = 3,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { onSaveNote(noteDraft.value) }) { Text("Save") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = onSkipNote) { Text("Skip") }
+                    },
+                )
+            }
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.tomatomaster.app.timer.CompletionReason
 import com.tomatomaster.app.timer.TimerOutcome
 import com.tomatomaster.app.timer.TimerSnapshot
@@ -169,5 +170,65 @@ class TimerScreenTest {
         composeRule.runOnIdle { assertTrue(settingsOpened) }
         composeRule.onNodeWithText("Ready").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Start Work").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun workPromptSaveAndSkipAreActionableAndThemeChoiceIsExposed() {
+        var saved: String? = null
+        var skipped = false
+        var selectedTheme: ThemeChoice? = null
+        composeRule.setContent {
+            TimerScreen(
+                snapshot = TimerSnapshot(),
+                nowElapsedMillis = 0L,
+                exactAlarmAllowed = true,
+                onStart = {},
+                onPause = {},
+                onResume = {},
+                onCancel = {},
+                onOpenExactAlarmSettings = {},
+                onTestNotifications = {},
+                pendingPromptTitle = "Work session complete",
+                onSaveNote = { saved = it },
+                onSkipNote = { skipped = true },
+                themeChoice = ThemeChoice.SYSTEM,
+                onThemeChoice = { selectedTheme = it },
+            )
+        }
+        composeRule.onNodeWithText("Work session complete").assertIsDisplayed()
+        composeRule.onNodeWithText("What was on your mind?").performTextInput("  shipped feature  ")
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.runOnIdle { assertTrue(saved == "  shipped feature  ") }
+        composeRule.onNodeWithText("Skip").performClick()
+        composeRule.runOnIdle { assertTrue(skipped) }
+        composeRule.onNodeWithText("Dark").performScrollTo().performClick()
+        composeRule.runOnIdle { assertTrue(selectedTheme == ThemeChoice.DARK) }
+    }
+
+    @Test
+    fun canceledWorkUsesCanceledTitleAndDismissingBannerKeepsNoteForReopen() {
+        var hidden = false
+        composeRule.setContent {
+            TimerScreen(
+                snapshot = TimerSnapshot(),
+                nowElapsedMillis = 0L,
+                exactAlarmAllowed = true,
+                onStart = {},
+                onPause = {},
+                onResume = {},
+                onCancel = {},
+                onOpenExactAlarmSettings = {},
+                onTestNotifications = {},
+                savedNote = SavedNote("Keep this", 10L).takeUnless { hidden },
+                onDismissNoteBanner = { hidden = true },
+                pendingPromptTitle = "Work session canceled",
+            )
+        }
+        composeRule.onNodeWithText("Work session canceled").assertIsDisplayed()
+        composeRule.onNodeWithText("Keep this").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Dismiss").performScrollTo().performClick()
+        composeRule.runOnIdle { assertTrue(hidden) }
+        composeRule.runOnIdle { hidden = false }
+        composeRule.onNodeWithText("Keep this").performScrollTo().assertIsDisplayed()
     }
 }

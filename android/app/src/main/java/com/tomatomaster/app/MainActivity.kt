@@ -19,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +32,7 @@ import com.tomatomaster.app.timer.TimerAlerts
 import com.tomatomaster.app.tasks.TaskListsRepository
 import com.tomatomaster.app.tasks.TaskListKind
 import com.tomatomaster.app.tasks.TaskListState
+import com.tomatomaster.app.timer.CompletionReason
 
 private val Tomato = Color(0xFFE45A46)
 private val Canvas = Color(0xFF171615)
@@ -37,6 +41,7 @@ private val Muted = Color(0xFFAAA39B)
 class MainActivity : ComponentActivity() {
     private lateinit var coordinator: TimerCoordinator
     private lateinit var taskLists: TaskListsRepository
+    private lateinit var notes: NotePreferences
     private val tickerHandler = Handler(Looper.getMainLooper())
     private val timerTicker = object : Runnable {
         override fun run() {
@@ -52,23 +57,40 @@ class MainActivity : ComponentActivity() {
     private var testNotificationsAfterPermission by mutableStateOf(false)
     private var taskState by mutableStateOf(TaskListState())
     private var sideQuestState by mutableStateOf(TaskListState())
+    private var savedNote by mutableStateOf<SavedNote?>(null)
+    private var themeChoice by mutableStateOf(ThemeChoice.SYSTEM)
+    private var noteBannerDismissed by mutableStateOf(false)
+    private var pendingPromptTitle by mutableStateOf<String?>(null)
+    private var pendingPromptSession by mutableStateOf<String?>(null)
+    private var dismissedPromptSession by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         coordinator = TimerCoordinator(this)
         taskLists = TaskListsRepository(this)
+        notes = NotePreferences(SharedPreferencesNoteStore(this))
+        savedNote = notes.note()
+        themeChoice = notes.theme()
         refreshTasks()
         refreshState(reconcile = true)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Tomato,
-                background = Canvas,
-                surface = Color(0xFF242220),
-                onPrimary = Color.White,
-                onBackground = Color(0xFFF6F1EB),
-                onSurface = Color(0xFFF6F1EB),
+            val systemDark = isSystemInDarkTheme()
+            val dark = when (themeChoice) {
+                ThemeChoice.SYSTEM -> systemDark
+                ThemeChoice.DARK -> true
+                ThemeChoice.LIGHT -> false
+            }
+            MaterialTheme(colorScheme = if (dark) darkColorScheme(
+                primary = Tomato, background = Canvas, surface = Color(0xFF242220),
+                onPrimary = Color.White, onBackground = Color(0xFFF6F1EB), onSurface = Color(0xFFF6F1EB),
+            ) else lightColorScheme(
+                primary = Tomato, background = Color(0xFFFFFAF5), surface = Color.White,
+                onPrimary = Color.White, onBackground = Color(0xFF211E1B), onSurface = Color(0xFF211E1B),
             )) {
                 TimerScreen(
+                    modifier = androidx.compose.ui.Modifier.testTag(
+                        if (dark) "observed-theme-dark" else "observed-theme-light",
+                    ),
                     snapshot = snapshot,
                     nowElapsedMillis = nowElapsedMillis,
                     exactAlarmAllowed = exactAlarmAllowed,
@@ -86,6 +108,14 @@ class MainActivity : ComponentActivity() {
                     onTaskDelete = { kind, id -> if (taskLists.delete(kind, id)) refreshTasks() },
                     onTaskMoveBefore = { kind, id, before -> if (taskLists.moveBefore(kind, id, before)) refreshTasks() },
                     onTaskMoveToEnd = { kind, id -> if (taskLists.moveToEnd(kind, id)) refreshTasks() },
+                    savedNote = savedNote.takeUnless { noteBannerDismissed },
+                    onDismissNoteBanner = { noteBannerDismissed = true },
+                    themeChoice = themeChoice,
+                    onThemeChoice = { themeChoice = it; notes.setTheme(it) },
+                    pendingPromptTitle = pendingPromptTitle,
+                    onSaveNote = { text -> resolveNote(text) },
+                    onSkipNote = { resolveNote("") },
+                    onDismissNotePrompt = { dismissedPromptSession = pendingPromptSession; pendingPromptTitle = null },
                 )
                 if (showExactAlarmDialog) {
                     AlertDialog(
@@ -146,6 +176,11 @@ class MainActivity : ComponentActivity() {
     private fun update(next: TimerSnapshot) {
         snapshot = next
         nowElapsedMillis = SystemClock.elapsedRealtime()
+        val outcome = next.outcome
+        if (outcome != null && shouldRequestWorkNote(outcome.type, outcome.reason)) {
+            notes.observeWorkOutcome(outcome.sessionId)
+            showPendingNotePrompt()
+        }
     }
 
     private fun refreshTasks() {
@@ -199,6 +234,27 @@ class MainActivity : ComponentActivity() {
 
     private fun deliverPendingExpiredAlert() {
         coordinator.claimExpiredAlert()?.let { TimerAlerts(this).deliver(it) }
+    }
+
+    private fun showPendingNotePrompt() {
+        val session = notes.pendingPrompt() ?: return
+        if (dismissedPromptSession == session) return
+        val outcome = snapshot.outcome?.takeIf { it.sessionId == session } ?: return
+        pendingPromptSession = session
+        pendingPromptTitle = if (outcome.reason == CompletionReason.CANCELLED) {
+            "Work session canceled"
+        } else {
+            "Work session complete"
+        }
+    }
+
+    private fun resolveNote(text: String) {
+        savedNote = notes.saveNote(text, System.currentTimeMillis())
+        pendingPromptSession?.let(notes::resolvePrompt)
+        pendingPromptSession = null
+        pendingPromptTitle = null
+        dismissedPromptSession = null
+        noteBannerDismissed = false
     }
 
     private fun resumeTimer() {
