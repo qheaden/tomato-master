@@ -15,11 +15,13 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import com.tomatomaster.app.tasks.TaskItem
 import com.tomatomaster.app.tasks.TaskListKind
 import com.tomatomaster.app.tasks.TaskListState
@@ -225,6 +228,23 @@ class TaskListsScreenTest {
             }
         }
         composeRule.onNodeWithContentDescription("Mark \"Three\" as complete").performClick()
+        val three = composeRule.onNodeWithContentDescription("Reorder task \"Three\"")
+        three.performScrollTo()
+        val start = three.fetchSemanticsNode().boundsInRoot.center
+        val two = composeRule.onNodeWithText("Two")
+        val twoTop = two.fetchSemanticsNode().boundsInRoot.top
+        val destination = Offset(start.x, two.fetchSemanticsNode().boundsInRoot.center.y - 10f)
+        composeRule.onRoot().performTouchInput {
+            down(start)
+            moveTo(destination)
+        }
+        composeRule.waitForIdle()
+        assertEquals(destination.y, three.fetchSemanticsNode().boundsInRoot.center.y, 2f)
+        assertTrue("The neighboring row should make room before release", two.fetchSemanticsNode().boundsInRoot.top > twoTop)
+        composeRule.runOnIdle { assertEquals(listOf("One", "Two", "Three"), tasks.items.map { it.text }) }
+        composeRule.onRoot().performTouchInput { cancel() }
+        assertRenderedOrder(listOf("One", "Two", "Three"))
+
         drag("Reorder task \"Three\"", "Two")
         assertRenderedOrder(listOf("One", "Three", "Two"))
         composeRule.runOnIdle { assertEquals(listOf("One", "Three", "Two"), tasks.items.map { it.text }) }
@@ -233,14 +253,14 @@ class TaskListsScreenTest {
         assertRenderedOrder(listOf("Quest C", "Quest A", "Quest B"))
         composeRule.runOnIdle { assertEquals(listOf("Quest C", "Quest A", "Quest B"), quests.items.map { it.text }) }
 
-        // A cross-list destination must be physically visible with the source on compact displays.
-        tasks = TaskListState(items = listOf(TaskItem(1, "One")), activeId = 1, nextId = 2)
+        // Keep a possible move within Tasks while making both lists visible on compact displays.
+        tasks = TaskListState(items = listOf(TaskItem(1, "One"), TaskItem(2, "Two")), activeId = 1, nextId = 3)
         quests = TaskListState(items = listOf(TaskItem(1, "Quest A")), activeId = 1, nextId = 2)
         composeRule.waitForIdle()
         drag("Reorder task \"One\"", "Quest A")
-        assertRenderedOrder(listOf("One"))
+        assertRenderedOrder(listOf("One", "Two"))
         composeRule.runOnIdle {
-            assertEquals(listOf("One"), tasks.items.map { it.text })
+            assertEquals(listOf("One", "Two"), tasks.items.map { it.text })
             assertEquals(listOf("Quest A"), quests.items.map { it.text })
         }
 
@@ -257,6 +277,59 @@ class TaskListsScreenTest {
         dragToEnd("Reorder side quest \"Quest C\"", "Quest B")
         assertRenderedOrder(listOf("Quest A", "Quest B", "Quest C"))
         composeRule.runOnIdle { assertEquals(listOf("Quest A", "Quest B", "Quest C"), quests.items.map { it.text }) }
+
+        val questB = composeRule.onNodeWithContentDescription("Reorder side quest \"Quest B\"")
+        questB.performScrollTo().performClick()
+        composeRule.onNodeWithText("Move up").performClick()
+        assertRenderedOrder(listOf("Quest B", "Quest A", "Quest C"))
+        val actions = questB.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        composeRule.runOnIdle {
+            assertEquals(listOf("Move down"), actions.map { it.label })
+            assertTrue(actions.single().action())
+        }
+        assertRenderedOrder(listOf("Quest A", "Quest B", "Quest C"))
+    }
+
+    @Test
+    fun holdingDraggedTaskAtViewportEdgeScrollsAndDropsPastInitiallyVisibleRows() {
+        var tasks by mutableStateOf(TaskListState(items = (1L..18L).map { TaskItem(it, "Task $it") }))
+        composeRule.setContent {
+            TimerScreen(
+                snapshot = TimerSnapshot(),
+                nowElapsedMillis = 0L,
+                exactAlarmAllowed = true,
+                onStart = {},
+                onPause = {},
+                onResume = {},
+                onCancel = {},
+                onOpenExactAlarmSettings = {},
+                onTestNotifications = {},
+                tasks = tasks,
+                onTaskMoveBefore = { _, id, before -> tasks = move(tasks, id, before) },
+                onTaskMoveToEnd = { _, id ->
+                    tasks = tasks.copy(items = tasks.items.filterNot { it.id == id } + tasks.items.first { it.id == id })
+                },
+            )
+        }
+        composeRule.onNodeWithText("Task 5").performScrollTo()
+        val first = composeRule.onNodeWithContentDescription("Reorder task \"Task 1\"").assertIsDisplayed()
+        val start = first.fetchSemanticsNode().boundsInRoot.center
+        val bottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        val edge = Offset(start.x, bottom - with(composeRule.density) { 24.dp.toPx() })
+        composeRule.onRoot().performTouchInput {
+            down(start)
+            moveTo(edge)
+        }
+        try {
+            composeRule.waitUntil(7000) {
+                composeRule.onNodeWithText("Task 18").isDisplayed()
+            }
+        } finally {
+            composeRule.onRoot().performTouchInput { up() }
+        }
+        composeRule.runOnIdle {
+            assertTrue("The task should drop beyond the original viewport", tasks.items.indexOfFirst { it.id == 1L } >= 14)
+        }
     }
 
     @Test
@@ -293,8 +366,7 @@ class TaskListsScreenTest {
         val target = composeRule.onNodeWithText(targetText).fetchSemanticsNode().boundsInRoot
         composeRule.onRoot().performTouchInput {
             down(handle.center)
-            advanceEventTime(600)
-            moveTo(target.center, 650)
+            moveTo(Offset(handle.center.x, target.center.y - 10f))
             up()
         }
         composeRule.waitForIdle()
@@ -313,8 +385,7 @@ class TaskListsScreenTest {
         val lastRow = composeRule.onNodeWithContentDescription(lastHandleLabel).fetchSemanticsNode().boundsInRoot
         composeRule.onRoot().performTouchInput {
             down(handle.center)
-            advanceEventTime(600)
-            moveTo(Offset(lastRow.center.x, lastRow.bottom + 8f), 650)
+            moveTo(Offset(lastRow.center.x, lastRow.bottom + 8f))
             up()
         }
         composeRule.waitForIdle()
