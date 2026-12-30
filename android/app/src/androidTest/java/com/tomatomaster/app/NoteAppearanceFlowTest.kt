@@ -9,8 +9,12 @@ import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -155,6 +159,30 @@ class NoteAppearanceFlowTest {
                     UiModeManager.MODE_NIGHT_NO -> "no"
                     else -> "auto"
                 },
+            )
+        }
+    }
+
+    @Test
+    fun taskFieldsRecolorWhenAppearanceChanges() = withAppFixture {
+        notePrefs().setTheme(ThemeChoice.LIGHT)
+        recreate()
+        assertTaskFieldsFollowTheme(dark = false)
+        composeRule.onNodeWithText("Dark").performScrollTo().performClick()
+        assertTaskFieldsFollowTheme(dark = true)
+        composeRule.onNodeWithText("Light").performScrollTo().performClick()
+        assertTaskFieldsFollowTheme(dark = false)
+    }
+
+    private fun assertTaskFieldsFollowTheme(dark: Boolean) {
+        for (label in listOf("New task", "New side quest")) {
+            val pixels = composeRule.onNodeWithContentDescription(label)
+                .performScrollTo().captureToImage().toPixelMap()
+            // Sample the background above the placeholder, clear of the rounded corners.
+            val background = pixels[pixels.width / 2, 0].luminance()
+            assertTrue(
+                "$label background should be ${if (dark) "dark" else "light"} (luminance: $background)",
+                if (dark) background < 0.2f else background > 0.6f,
             )
         }
     }

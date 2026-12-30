@@ -10,13 +10,16 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -34,9 +37,33 @@ import com.tomatomaster.app.tasks.TaskListKind
 import com.tomatomaster.app.tasks.TaskListState
 import com.tomatomaster.app.timer.CompletionReason
 
-private val Tomato = Color(0xFFE45A46)
-private val Canvas = Color(0xFF171615)
-private val Muted = Color(0xFFAAA39B)
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFF07865),
+    onPrimary = Color(0xFF211E1B),
+    background = Color(0xFF171615),
+    onBackground = Color(0xFFF6F1EB),
+    surface = Color(0xFF242220),
+    onSurface = Color(0xFFF6F1EB),
+    onSurfaceVariant = Color(0xFFAAA39B),
+    surfaceContainerLow = Color(0xFF1D1C1A),
+    surfaceContainer = Color(0xFF171615),
+    surfaceContainerHigh = Color(0xFF302E2B),
+    outlineVariant = Color(0xFF524A45),
+)
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFFB33E2D),
+    onPrimary = Color.White,
+    background = Color(0xFFFFFAF5),
+    onBackground = Color(0xFF211E1B),
+    surface = Color.White,
+    onSurface = Color(0xFF211E1B),
+    onSurfaceVariant = Color(0xFF655A52),
+    surfaceContainerLow = Color(0xFFF8F2ED),
+    surfaceContainer = Color(0xFFF3EBE4),
+    surfaceContainerHigh = Color(0xFFEDE4DC),
+    outlineVariant = Color(0xFFD6C7BC),
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var coordinator: TimerCoordinator
@@ -80,13 +107,9 @@ class MainActivity : ComponentActivity() {
                 ThemeChoice.DARK -> true
                 ThemeChoice.LIGHT -> false
             }
-            MaterialTheme(colorScheme = if (dark) darkColorScheme(
-                primary = Tomato, background = Canvas, surface = Color(0xFF242220),
-                onPrimary = Color.White, onBackground = Color(0xFFF6F1EB), onSurface = Color(0xFFF6F1EB),
-            ) else lightColorScheme(
-                primary = Tomato, background = Color(0xFFFFFAF5), surface = Color.White,
-                onPrimary = Color.White, onBackground = Color(0xFF211E1B), onSurface = Color(0xFF211E1B),
-            )) {
+            val colors = if (dark) DarkColors else LightColors
+            SideEffect { updateSystemBars(dark, colors.background) }
+            MaterialTheme(colorScheme = colors) {
                 TimerScreen(
                     modifier = androidx.compose.ui.Modifier.testTag(
                         if (dark) "observed-theme-dark" else "observed-theme-light",
@@ -143,6 +166,17 @@ class MainActivity : ComponentActivity() {
                 }
 
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun updateSystemBars(dark: Boolean, background: Color) {
+        val lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (dark) 0 else lightBars, lightBars)
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = background.toArgb()
+            window.navigationBarColor = background.toArgb()
         }
     }
 

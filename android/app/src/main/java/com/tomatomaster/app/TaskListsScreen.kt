@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,13 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -79,11 +77,13 @@ private fun TaskListCard(
     onMoveToEnd: (TaskListKind, Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var input = remember(kind) { androidx.compose.runtime.mutableStateOf("") }
+    val colors = MaterialTheme.colorScheme
+    val input = remember(kind) { androidx.compose.runtime.mutableStateOf("") }
+    val inputLabel = if (kind == TaskListKind.TASKS) "New task" else "New side quest"
     val bounds = remember(kind) { mutableStateMapOf<Long, Rect>() }
     var listBounds = remember(kind) { androidx.compose.runtime.mutableStateOf(Rect.Zero) }
     Surface(
-        color = Color(0xFF242220),
+        color = colors.surface,
         shape = RoundedCornerShape(18.dp),
         modifier = modifier.fillMaxWidth().onGloballyPositioned { listBounds.value = it.boundsInRoot() },
     ) {
@@ -92,7 +92,7 @@ private fun TaskListCard(
             state.activeItem?.let {
                 Text(
                     (if (kind == TaskListKind.TASKS) "Working on: " else "Break plan: ") + it.text,
-                    color = Color(0xFFE45A46),
+                    color = colors.primary,
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,18 +101,30 @@ private fun TaskListCard(
                     onValueChange = { input.value = it.take(200) },
                     enabled = enabled,
                     singleLine = true,
-                    // The input background stays dark in both themes.
-                    textStyle = TextStyle(color = Color(0xFFF6F1EB)),
-                    modifier = Modifier.weight(1f).background(Color(0xFF171615), RoundedCornerShape(8.dp)).padding(12.dp)
-                        .semantics { contentDescription = if (kind == TaskListKind.TASKS) "New task" else "New side quest" },
-                    decorationBox = { inner -> if (input.value.isEmpty()) Text(if (kind == TaskListKind.TASKS) "New task" else "New side quest", color = Color(0xFFAAA39B)); inner() },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    modifier = Modifier.weight(1f)
+                        .background(colors.surfaceContainer, RoundedCornerShape(8.dp))
+                        .padding(12.dp)
+                        .semantics { contentDescription = inputLabel },
+                    decorationBox = { inner ->
+                        if (input.value.isEmpty()) {
+                            Text(inputLabel, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        inner()
+                    },
                 )
                 OutlinedButton(enabled = enabled, onClick = {
                     onAdd(kind, input.value)
                     if (input.value.isNotBlank()) input.value = ""
                 }) { Text(if (kind == TaskListKind.TASKS) "Add task" else "Add side quest") }
             }
-            if (state.items.isEmpty()) Text(if (kind == TaskListKind.TASKS) "No tasks yet. Add one above!" else "No side quests yet. Add one above!", color = Color(0xFFAAA39B))
+            if (state.items.isEmpty()) {
+                Text(
+                    if (kind == TaskListKind.TASKS) "No tasks yet. Add one above!" else "No side quests yet. Add one above!",
+                    color = colors.onSurfaceVariant,
+                )
+            }
             state.items.forEach { item ->
                 TaskRow(
                     item = item,
@@ -145,11 +157,12 @@ private fun TaskRow(
     onDragFinished: (Offset) -> Unit,
     onBounds: (Rect) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     var dragPosition = remember(item.id) { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
     var handleBounds = remember(item.id) { androidx.compose.runtime.mutableStateOf(Rect.Zero) }
     Row(
         modifier = Modifier.fillMaxWidth().onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .background(if (item.completed) Color(0xFF302E2B) else Color(0xFF1D1C1A), RoundedCornerShape(10.dp))
+            .background(if (item.completed) colors.surfaceContainerHigh else colors.surfaceContainerLow, RoundedCornerShape(10.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -160,7 +173,7 @@ private fun TaskRow(
             modifier = Modifier.weight(1f).padding(vertical = 10.dp).then(
                 if (!item.completed && enabled) Modifier.clickable(onClick = onActivate) else Modifier,
             ),
-            color = if (item.completed) Color(0xFFAAA39B) else MaterialTheme.colorScheme.onSurface,
+            color = if (item.completed) colors.onSurfaceVariant else colors.onSurface,
             textDecoration = if (item.completed) TextDecoration.LineThrough else TextDecoration.None,
         )
         IconButton(enabled = enabled, onClick = onDelete, modifier = Modifier.semantics { contentDescription = "Delete ${kind.label.lowercase().removeSuffix("s")} \"${item.text}\"" }) {

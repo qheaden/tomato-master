@@ -27,7 +27,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -46,10 +45,6 @@ import com.tomatomaster.app.tasks.TaskListKind
 import com.tomatomaster.app.tasks.TaskListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-
-private val Tomato = Color(0xFFE45A46)
-private val Muted = Color(0xFFAAA39B)
-private val Card = Color(0xFF242220)
 
 @Composable
 fun TimerScreen(
@@ -80,6 +75,7 @@ fun TimerScreen(
     onSkipNote: () -> Unit = {},
     onDismissNotePrompt: () -> Unit = {},
 ) {
+    val colors = MaterialTheme.colorScheme
     val noteDraft = remember(pendingPromptTitle) { mutableStateOf("") }
     val type = snapshot.type ?: TimerType.WORK
     val remaining = snapshot.remainingAt(nowElapsedMillis)
@@ -88,7 +84,7 @@ fun TimerScreen(
         else -> (1f - remaining.toFloat() / type.durationMillis).coerceIn(0f, 1f)
     }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.fillMaxSize(), color = colors.background) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -103,21 +99,21 @@ fun TimerScreen(
                 Box(
                     modifier = Modifier
                         .size(34.dp)
-                        .background(Tomato, CircleShape),
+                        .background(colors.primary, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("T", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("T", color = colors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
                 Text(
                     "TOMATO MASTER",
                     modifier = Modifier.padding(start = 12.dp),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = colors.onBackground,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp,
                 )
                 Spacer(Modifier.weight(1f))
-                Text("OFFLINE", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
+                Text("OFFLINE", color = colors.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(20.dp))
             OutlinedButton(onClick = onTestNotifications, modifier = Modifier.fillMaxWidth()) {
@@ -129,7 +125,7 @@ fun TimerScreen(
                     TimerStatus.RUNNING -> "${type.label} session"
                     TimerStatus.PAUSED -> "${type.label} paused"
                 },
-                color = Muted,
+                color = colors.onSurfaceVariant,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
             )
@@ -145,14 +141,14 @@ fun TimerScreen(
                         },
                 ) {
                     drawArc(
-                        color = Color(0xFF393431),
+                        color = colors.outlineVariant,
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
                         style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round),
                     )
                     drawArc(
-                        color = Tomato,
+                        color = colors.primary,
                         startAngle = -90f,
                         sweepAngle = 360f * progress,
                         useCenter = false,
@@ -162,12 +158,12 @@ fun TimerScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         formatRemaining(remaining, snapshot.status, snapshot.outcome?.reason),
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = colors.onBackground,
                         fontSize = 44.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.sp,
                     )
-                    Text(type.label, color = Muted, fontSize = 14.sp)
+                    Text(type.label, color = colors.onSurfaceVariant, fontSize = 14.sp)
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -213,7 +209,7 @@ fun TimerScreen(
                 Text(
                     "Choose one session. Your timer and its state stay on this device.",
                     modifier = Modifier.fillMaxWidth(),
-                    color = Muted,
+                    color = colors.onSurfaceVariant,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                     textAlign = TextAlign.Center,
@@ -221,18 +217,18 @@ fun TimerScreen(
             }
             if (savedNote != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(12.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Context note", color = Muted, fontSize = 12.sp)
-                        Text(savedNote.text, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                        Text("Context note", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        Text(savedNote.text, color = colors.onSurface, fontSize = 14.sp)
                     }
                     TextButton(onClick = onDismissNoteBanner) { Text("Dismiss") }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("Appearance", color = Muted, fontSize = 12.sp)
+            Text("Appearance", color = colors.onSurfaceVariant, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ThemeChoice.entries.forEach { choice ->
                     val label = choice.name.lowercase().replaceFirstChar(Char::uppercase)
@@ -246,13 +242,13 @@ fun TimerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                        .background(colors.surface, RoundedCornerShape(16.dp))
                         .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         "Exact alarm access is needed to keep a running timer on schedule.",
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.onSurface,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         textAlign = TextAlign.Center,
@@ -264,7 +260,7 @@ fun TimerScreen(
             Spacer(Modifier.height(20.dp))
             Text(
                 "A calmer way to get things done.",
-                color = Muted,
+                color = colors.onSurfaceVariant,
                 fontSize = 12.sp,
             )
             Spacer(Modifier.height(20.dp))
