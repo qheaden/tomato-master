@@ -1,5 +1,6 @@
 package com.tomatomaster.app
 
+import android.app.NotificationManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -31,6 +32,14 @@ class LaunchScreenTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("TOMATO MASTER").assertIsDisplayed()
+        composeRule.onNodeWithText("Offline", ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Test Notifications").assertDoesNotExist()
+        val enableNotifications = composeRule.onNodeWithText("Enable Notifications")
+        if (context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+            enableNotifications.assertDoesNotExist()
+        } else {
+            enableNotifications.assertIsDisplayed()
+        }
         composeRule.onNodeWithText("Ready").assertIsDisplayed()
         composeRule.onNodeWithText("25:00").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Timer progress").performScrollTo().assertExists()

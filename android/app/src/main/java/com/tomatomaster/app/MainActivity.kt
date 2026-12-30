@@ -1,7 +1,8 @@
 package com.tomatomaster.app
 
-import android.content.Intent
 import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
@@ -13,6 +14,7 @@ import android.provider.Settings
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -81,7 +83,11 @@ class MainActivity : ComponentActivity() {
     private var nowElapsedMillis by mutableLongStateOf(0L)
     private var exactAlarmAllowed by mutableStateOf(false)
     private var showExactAlarmDialog by mutableStateOf(false)
-    private var testNotificationsAfterPermission by mutableStateOf(false)
+    private var notificationsEnabled by mutableStateOf(false)
+    private val notificationPermissionRequest =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshNotificationPermission()
+        }
     private var taskState by mutableStateOf(TaskListState())
     private var sideQuestState by mutableStateOf(TaskListState())
     private var savedNote by mutableStateOf<SavedNote?>(null)
@@ -122,7 +128,7 @@ class MainActivity : ComponentActivity() {
                     onResume = ::resumeTimer,
                     onCancel = { update(coordinator.cancel()) },
                     onOpenExactAlarmSettings = ::openExactAlarmSettings,
-                    onTestNotifications = ::testNotifications,
+                    onEnableNotifications = if (notificationsEnabled) null else ::enableNotifications,
                     tasks = taskState,
                     sideQuests = sideQuestState,
                     onTaskAdd = { kind, text -> if (taskLists.add(kind, text)) refreshTasks() },
@@ -202,6 +208,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshState(reconcile: Boolean) {
         if (!::coordinator.isInitialized) return
+        refreshNotificationPermission()
         exactAlarmAllowed = coordinator.canScheduleExactAlarms()
         update(if (reconcile) coordinator.reconcile() else coordinator.refresh())
         deliverPendingExpiredAlert()
@@ -223,7 +230,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startTimer(type: TimerType) {
-        requestNotificationPermissionInContext()
         exactAlarmAllowed = coordinator.canScheduleExactAlarms()
         when (coordinator.start(type)) {
             TimerCoordinator.StartResult.STARTED -> update(coordinator.snapshot())
@@ -232,37 +238,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun testNotifications() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            testNotificationsAfterPermission = true
-            requestNotificationPermissionInContext()
-            return
-        }
-        TimerAlerts(this).test()
+    private fun refreshNotificationPermission() {
+        notificationsEnabled = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_NOTIFICATIONS && testNotificationsAfterPermission) {
-            testNotificationsAfterPermission = false
-            TimerAlerts(this).test()
-        }
-    }
+    private fun enableNotifications() {
+        refreshNotificationPermission()
+        if (notificationsEnabled) return
 
-    private fun requestNotificationPermissionInContext() {
         TimerAlerts(this).ensureChannel()
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val preferences = getPreferences(MODE_PRIVATE)
+        val previouslyRequested = preferences.getBoolean(NOTIFICATION_PERMISSION_REQUESTED, false)
+        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED &&
+            (!previouslyRequested || shouldShowRequestPermissionRationale(permission))
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            preferences.edit().putBoolean(NOTIFICATION_PERMISSION_REQUESTED, true).apply()
+            notificationPermissionRequest.launch(permission)
+        } else {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+            )
         }
     }
 
@@ -308,7 +305,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val REQUEST_NOTIFICATIONS = 701
+        const val NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
     }
 }
 

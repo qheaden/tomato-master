@@ -62,7 +62,7 @@ fun TimerScreen(
     onResume: () -> Unit,
     onCancel: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
-    onTestNotifications: () -> Unit,
+    onEnableNotifications: (() -> Unit)? = null,
     tasks: TaskListState = TaskListState(),
     sideQuests: TaskListState = TaskListState(),
     onTaskAdd: (TaskListKind, String) -> Unit = { _, _ -> },
@@ -120,12 +120,12 @@ fun TimerScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp,
                 )
-                Spacer(Modifier.weight(1f))
-                Text("OFFLINE", color = colors.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(20.dp))
-            OutlinedButton(onClick = onTestNotifications, modifier = Modifier.fillMaxWidth()) {
-                Text("Test Notifications")
+            if (onEnableNotifications != null) {
+                OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
+                    Text("Enable Notifications")
+                }
             }
             Text(
                 when (snapshot.status) {

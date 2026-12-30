@@ -70,7 +70,6 @@ class TimerScreenTest {
                     )
                 },
                 onOpenExactAlarmSettings = {},
-                onTestNotifications = {},
             )
         }
 
@@ -112,14 +111,12 @@ class TimerScreenTest {
     }
 
     @Test
-    fun testNotificationsDoesNotChangeTimerOrPendingWorkOutcome() {
-        val state = TimerSnapshot(
-            outcome = TimerOutcome("session", TimerType.WORK, CompletionReason.EXPIRED, 42L),
-        )
-        var testRequested = false
+    fun enableNotificationsIsActionableOnlyWhilePermissionIsMissing() {
+        var enabled by mutableStateOf(false)
+        var requests = 0
         composeRule.setContent {
             TimerScreen(
-                snapshot = state,
+                snapshot = TimerSnapshot(),
                 nowElapsedMillis = 50L,
                 exactAlarmAllowed = true,
                 onStart = {},
@@ -127,16 +124,17 @@ class TimerScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = {},
-                onTestNotifications = { testRequested = true },
+                onEnableNotifications = if (enabled) null else ({ requests++ }),
             )
         }
-        composeRule.onNodeWithText("Test Notifications").performScrollTo().performClick()
-        composeRule.runOnIdle {
-            assertTrue(testRequested)
-            assertTrue(state.outcome?.reason == CompletionReason.EXPIRED)
-            assertTrue(state.outcome?.alertDelivered == false)
-            assertTrue(state.outcome?.type == TimerType.WORK)
-        }
+        val button = composeRule.onNodeWithText("Enable Notifications")
+        button.assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertTrue(requests == 1) }
+        button.assertIsDisplayed()
+        composeRule.runOnIdle { enabled = true }
+        button.assertDoesNotExist()
+        composeRule.runOnIdle { enabled = false }
+        button.assertIsDisplayed()
     }
 
     @Test
@@ -159,7 +157,6 @@ class TimerScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = { settingsOpened = true },
-                onTestNotifications = {},
             )
         }
 
@@ -187,7 +184,6 @@ class TimerScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = {},
-                onTestNotifications = {},
                 pendingPromptTitle = "Work session complete",
                 onSaveNote = { saved = it },
                 onSkipNote = { skipped = true },
@@ -218,7 +214,6 @@ class TimerScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = {},
-                onTestNotifications = {},
                 savedNote = SavedNote("Keep this", 10L).takeUnless { hidden },
                 onDismissNoteBanner = { hidden = true },
                 pendingPromptTitle = "Work session canceled",

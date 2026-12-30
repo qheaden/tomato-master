@@ -71,31 +71,6 @@ class TimerAlerts(private val context: Context) {
         }
     }
 
-    fun test() {
-        ensureChannel()
-        if (notificationsAllowed()) {
-            val intent = PendingIntent.getActivity(
-                context,
-                TEST_REQUEST,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            manager.notify(
-                TEST_NOTIFICATION_ID,
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                    .setContentTitle("Test notification")
-                    .setContentText("Timer alerts are ready.")
-                    .setContentIntent(intent)
-                    .setAutoCancel(true)
-                    .setPriority(NotificationCompat.PRIORITY_MAX)
-                    .build(),
-            )
-        } else {
-            playAlarmFile(context)
-        }
-    }
-
     private fun notificationsAllowed(): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -104,8 +79,6 @@ class TimerAlerts(private val context: Context) {
     companion object {
         const val CHANNEL_ID = "timer_alerts"
         const val EXTRA_OPEN_COMPLETION = "open_timer_completion"
-        private const val TEST_REQUEST = 0x544d
-        private const val TEST_NOTIFICATION_ID = 0x544d
 
         private fun playAlarmFile(context: Context) {
             val player = MediaPlayer()

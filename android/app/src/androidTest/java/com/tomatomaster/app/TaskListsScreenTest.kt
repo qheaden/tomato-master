@@ -178,7 +178,6 @@ class TaskListsScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = {},
-                onTestNotifications = {},
             )
         }
         val add = composeRule.onNodeWithText("Add side quest")
@@ -303,7 +302,6 @@ class TaskListsScreenTest {
                 onResume = {},
                 onCancel = {},
                 onOpenExactAlarmSettings = {},
-                onTestNotifications = {},
                 tasks = tasks,
                 onTaskMoveBefore = { _, id, before -> tasks = move(tasks, id, before) },
                 onTaskMoveToEnd = { _, id ->
